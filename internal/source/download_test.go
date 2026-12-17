@@ -44,3 +44,10 @@ func TestBoundedDownload(t *testing.T) {
 		})
 	}
 }
+
+func TestNoIdleConnectionRetry(t *testing.T) {
+	tr := downloadTransport()
+	if !tr.DisableKeepAlives || tr == downloadTransport() {
+		t.Fatal("each download needs a fresh transport with no reusable connections")
+	}
+}

@@ -39,6 +39,7 @@ type result struct {
 func forward(ctx context.Context, deliveries <-chan amqp.Delivery, producer asyncProducer, save func(*kgo.Record, time.Time) error, recent *window, m meter) error {
 	// Every outstanding write has its own slot, even if we return on error.
 	// Callbacks neither block a later Kafka write nor ack an old AMQP channel.
+	var diagnostics rejectionLog
 	done := make(chan result, inFlight)
 	pending := 0
 	for {
@@ -62,6 +63,7 @@ func forward(ctx context.Context, deliveries <-chan amqp.Delivery, producer asyn
 			if err != nil {
 				// Do not let a malformed announcement poison every restart.
 				m.Add("rejected", 1)
+				diagnostics.record(m, now, d, err)
 				if err := d.Reject(false); err != nil {
 					return err
 				}

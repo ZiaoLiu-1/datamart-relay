@@ -113,7 +113,11 @@ func (n Notice) validateBody(b []byte) error {
 func (n Notice) Download(ctx context.Context) ([]byte, error) {
 	// A new connection per bounded request prevents hidden retries of stale
 	// pooled connections. The live fetcher accounts for each attempt.
-	return n.download(ctx, &http.Transport{DisableKeepAlives: true})
+	return n.download(ctx, downloadTransport())
+}
+
+func downloadTransport() *http.Transport {
+	return &http.Transport{DisableKeepAlives: true}
 }
 
 func (n Notice) download(ctx context.Context, transport http.RoundTripper) ([]byte, error) {

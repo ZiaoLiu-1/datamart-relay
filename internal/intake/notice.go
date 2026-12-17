@@ -67,23 +67,26 @@ func textHeader(v any) (string, bool) {
 func noticeRecord(d amqp.Delivery, now time.Time, recent *window) (*kgo.Record, bool, error) {
 	pub, _, path, err := source.ParseV02(d.Body)
 	if err != nil {
-		return nil, false, errInvalid
+		return nil, false, err
 	}
 	sum, ok := textHeader(d.Headers["sum"])
 	if !ok {
-		return nil, false, errInvalid
+		return nil, false, errSumHeader
 	}
 	parts, ok := textHeader(d.Headers["parts"])
 	if !ok {
-		return nil, false, errInvalid
+		return nil, false, errPartsHeader
 	}
 	route := "v02.post." + strings.ReplaceAll(strings.TrimPrefix(path, "/"), "/", ".")
 	var topic, key string
 	if station := swobPath.FindStringSubmatch(path); station != nil {
 		topic, key = live.Obs, station[1]
 	} else {
+		if strings.Contains(path, "/WXO-DD/observations/swob-ml/") {
+			return nil, false, errSWOBPath
+		}
 		if _, err := source.ParseNotice(d.Body, sum, parts, now); err != nil {
-			return nil, false, errInvalid
+			return nil, false, err
 		}
 		fields := strings.Split(path, "/")
 		topic, key = live.Alerts, fields[6]
@@ -95,7 +98,7 @@ func noticeRecord(d amqp.Delivery, now time.Time, recent *window) (*kgo.Record, 
 	// prefix and date against the V02 body before accepting either.
 	prefix := strings.Join(strings.SplitN(route, ".", 7)[:6], ".")
 	if d.RoutingKey != prefix && !strings.HasPrefix(d.RoutingKey, prefix+".") {
-		return nil, false, errInvalid
+		return nil, false, errRoute
 	}
 	identity := sha256.Sum256([]byte(path + "\x00" + sum + "\x00" + pub.Format(time.RFC3339Nano)))
 	duplicate := recent.contains(identity)
