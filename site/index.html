@@ -3,29 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Datamart Relay — Replay the storm | Ziao Liu</title>
+  <title>Datamart Relay — Ziao Liu</title>
   <link rel="canonical" href="https://ziaoliu.io/pages/datamart-relay/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Datamart Relay · Replay the storm">
-  <meta property="og:description" content="Follow a Kafka consumer through a disconnect, then replay the same log to fix two stale alerts. A Go experiment by Ziao Liu.">
+  <meta property="og:title" content="Datamart Relay">
+  <meta property="og:description" content="A learning project on Confluent Cloud and Apache Kafka — by Ziao Liu">
   <meta property="og:url" content="https://ziaoliu.io/pages/datamart-relay/">
   <meta property="og:image" content="https://ziaoliu.io/pages/datamart-relay/storm.webp">
   <meta property="og:image:alt" content="A blue storm cloud over a forest, drawn like a weather atlas.">
-  <meta name="description" content="Explore a recorded Apache Kafka experiment. Follow nine synthetic weather messages through a consumer outage, then replay the log to correct two stale alerts.">
+  <meta name="description" content="Follow Canadian weather notifications through an Apache Kafka relay. Inspect live offsets and latency, replay retained notices and explore recorded recovery experiments.">
   <meta name="theme-color" content="#faf0df">
   <link rel="icon" type="image/svg+xml" href="./mark.svg">
   <link rel="preload" href="./fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./live.css">
+  <script type="module" src="./live.js"></script>
   <script defer src="./replay.js?v=f98a844d5ea5"></script>
 </head>
 <body id="top">
-  <a class="skip" href="#experiment">Skip to experiment</a>
+  <a class="skip" href="#live">Skip to live monitoring</a>
   <header class="masthead">
     <nav class="wrap" aria-label="Main">
       <a class="brand" href="#top"><img width="32" height="20" src="./mark.svg" alt="">Datamart Relay</a>
-      <a href="#experiment">Experiment</a>
-      <a href="#method">Method</a>
+      <a href="#live">Live</a>
+      <a href="#feed">Stream</a>
+      <a href="#lab">Lab</a>
       <a class="author" href="https://ziaoliu.io/">Ziao Liu <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
@@ -33,16 +36,136 @@
     <section class="hero" aria-labelledby="title">
       <img class="storm" src="./storm.webp" alt="" width="1672" height="941" fetchpriority="high">
       <div class="wrap">
-        <div class="eyebrow">Apache Kafka <span>/</span> Go</div>
-        <h1 id="title">Replay the<br>storm<span>.</span></h1>
-        <p>What happens to weather alerts<br>when a consumer goes offline?</p>
+        <div class="eyebrow">Canadian weather data</div>
+        <h1 id="title">Datamart <br>Relay<span aria-hidden="true">.</span></h1>
+        <p>A learning project on Confluent Cloud and Apache Kafka — by Ziao Liu</p>
+        <div class="actions">
+          <a class="button" href="#live">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M1 12h5l3-8 5 16 3-8h6"/></svg>
+            Explore live data
+          </a>
+          <a class="underline" href="#lab">Recorded lab</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section" id="live" aria-labelledby="live-title">
+      <div class="section-head">
+        <h2 id="live-title"><span>Live</span>Through the relay</h2>
+        <p class="caption state" id="health" role="status">Checking the relay</p>
+      </div>
+      <noscript>Turn on JavaScript to follow live data. The <a href="#lab">recorded lab</a> is below.</noscript>
+      <div id="unavailable" hidden>
+        <p>Live data is temporarily unavailable. <span lang="zh">实时数据暂不可用</span></p>
+        <p>We’ll reconnect automatically. You can still <a href="#lab">explore the recorded lab</a>.</p>
+        <button id="reconnect" type="button" class="underline">Retry now</button>
+      </div>
+
+      <ol class="route" id="route" aria-label="Live data path"></ol>
+      <div class="route-info">
+        <div>
+          <h3 id="hop-title">How a notification travels</h3>
+          <p id="hop-summary">Choose a stage to inspect it. Only alert notifications go through the CAP fetcher and materializer. Observation notifications go straight from Kafka to the API.</p>
+        </div>
+        <dl id="hop-details" class="readings"></dl>
+      </div>
+      <p class="fine flow-note">Select a stage to inspect it. Rates cover the last minute. Both notification topics feed the API directly. Only alerts pass through the fetcher and materializer. A dash means no measurement is available.</p>
+      <div class="live-details">
+        <details id="partitions">
+          <summary>Topic offsets and consumer lag</summary>
+          <p class="fine">End offsets mark the next write position. Lag counts offsets from the reader’s position to the end. For the compacted active topic, transaction markers and skipped offsets make that distance misleading, so we omit it.</p>
+          <p class="fine" id="offset-time"></p>
+          <div class="topic-grid" id="topic-grid"></div>
+        </details>
+        <details id="runtime">
+          <summary>Connection, clock and software</summary>
+          <dl class="runtime-pairs" id="runtime-data"></dl>
+        </details>
+      </div>
+    </section>
+
+    <section class="ruled section" id="feed" aria-labelledby="feed-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="feed-title"><span>Live</span>Notification stream</h2>
+          <p class="caption state" id="feed-state">Waiting for the stream</p>
+        </div>
+        <div class="stream-options">
+          <div class="switch" role="group" aria-label="Stream view">
+            <button id="now-view" aria-pressed="true" type="button">Live feed</button>
+            <button id="replay-view" aria-pressed="false" type="button">Replay from Kafka</button>
+          </div>
+          <button id="freeze" type="button" class="underline" disabled>Pause display</button>
+        </div>
+        <form id="replay-form" hidden>
+          <label>Start time (local)
+            <input type="datetime-local" step="1" id="from" required>
+          </label>
+          <button type="button" id="ten-min" class="underline">10 minutes ago</button>
+          <button class="button" type="submit" id="replay-start">Start replay</button>
+          <button type="button" class="underline" id="replay-cancel" hidden>Stop replay</button>
+          <p class="fine">Read up to 200 retained records from the last 24 hours, in order within each partition. Replay reads Kafka only. We omit the API latency because the read happens now.</p>
+          <p role="status" id="replay-note"></p>
+        </form>
+        <div id="stream-display">
+          <div id="feed-info" class="fine"></div>
+          <div class="scroll feed-scroll" tabindex="0" role="region" aria-label="Notification records">
+            <table class="compact" id="events">
+              <thead><tr><th scope="col">Published UTC</th><th scope="col">Notification</th><th scope="col">Partition · Offset</th><th scope="col">Source → Bridge</th><th scope="col">Bridge → Kafka</th><th scope="col">Kafka → API</th></tr></thead>
+              <tbody id="event-rows"></tbody>
+            </table>
+            <p class="fine empty" id="feed-empty">Waiting for notifications.</p>
+          </div>
+        </div>
+        <p class="fine legend">The live feed shows up to 20 notices, newest first. Both views sample up to five records per second during bursts. Times from source to bridge include clock differences between the two systems.</p>
+      </div>
+    </section>
+    <section id="latency" class="section wrap" aria-labelledby="latency-title">
+      <div class="section-head">
+        <h2 id="latency-title"><span>Live</span>Delivery latency</h2>
+        <div class="switch" role="group" aria-label="Latency window">
+          <button type="button" data-window="1h" aria-pressed="true">Last hour</button>
+          <button type="button" data-window="24h" aria-pressed="false">Last 24 hours</button>
+        </div>
+      </div>
+      <div id="latency-data" class="latency-grid"></div>
+      <p class="fine legend">Times are in milliseconds. P95 is the time at or below which 95% of samples arrived. We count a segment only when both timestamps are available. Kafka → API can be negative if the API reads a record before the bridge receives its acknowledgement.</p>
+      <details id="daily">
+        <summary>Daily records</summary>
+        <p class="fine" id="daily-note">Waiting for daily records.</p>
+        <div id="daily-data"></div>
+      </details>
+    </section>
+    <section id="alerts" class="section ruled" aria-labelledby="alerts-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="alerts-title"><span>Live</span>Active alert metadata</h2>
+          <p id="alert-count" class="caption"></p>
+        </div>
+        <p class="fine legend">Only records received by this relay appear here. For official warnings, check <a href="https://weather.gc.ca/">weather.gc.ca</a>.</p>
+        <div class="scroll alerts-scroll" tabindex="0" role="region" aria-label="Alert metadata">
+          <table class="compact" id="alert-table" hidden>
+            <thead><tr><th scope="col">Identifier</th><th scope="col">Sender</th><th scope="col">Type</th><th scope="col">Sent UTC</th><th scope="col">Expires UTC</th><th scope="col">References</th><th scope="col">Source</th></tr></thead>
+            <tbody id="alert-rows"></tbody>
+          </table>
+          <p id="alerts-empty" class="empty fine">Checking for active alerts.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="lab" class="ruled" aria-labelledby="lab-title">
+      <div class="wrap">
+        <div>
+          <div class="eyebrow">Lab <span>/</span> Recorded experiments</div>
+          <h3 id="lab-title">Replay the storm.</h3>
+          <p>What happens to weather alerts when a consumer goes offline? Follow nine synthetic messages through a real Kafka run on one host.</p>
+        </div>
         <div class="actions">
           <a class="button" id="watch" href="#experiment"><span class="play" aria-hidden="true"></span>Watch the replay</a>
           <a class="underline" href="#method">How it works</a>
         </div>
       </div>
     </section>
-
     <section class="wrap section" id="experiment" aria-labelledby="recovery-title" tabindex="-1">
       <div class="section-head">
         <h2 id="recovery-title"><span>01</span>Consumer recovery</h2>
@@ -159,7 +282,7 @@
             </li>
           </ol>
         </div>
-        <p class="limits">This independent experiment covers a consumer interruption on one host. Replay can only recover records that reached Kafka and are still retained. The page plays a saved run and provides no live weather warnings.</p>
+        <p class="limits">This lab covers a consumer interruption on one host. Replay can only recover records that reached Kafka and are still retained. These saved measurements are separate from the live relay above.</p>
         <div class="references">
           <a href="#source">See the real CAP capture <span aria-hidden="true">↓</span></a>
           <a href="https://eccc-msc.github.io/open-data/msc-datamart/amqp_en/">MSC Datamart notifications <span aria-hidden="true">↗</span></a>
@@ -219,6 +342,11 @@
       <a class="brand" href="#top"><img width="32" height="20" src="./mark.svg" alt="">Datamart Relay</a>
       <a href="https://ziaoliu.io/">Ziao Liu <span aria-hidden="true">↗</span></a>
       <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
+    </div>
+    <div class="wrap credits">
+      <p>Data Source: Environment and Climate Change Canada. <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">End-use licence</a></p>
+      <p>This independent learning project is unaffiliated with ECCC, Confluent and IBM. It is not an official warning service. For authoritative alerts, visit <a href="https://weather.gc.ca/">weather.gc.ca</a>.</p>
+      <p>Apache Kafka is a trademark of the Apache Software Foundation. Other trademarks belong to their respective owners. AI assisted with development and testing and generated the storm illustration.</p>
     </div>
   </footer>
 </body>
