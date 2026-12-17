@@ -82,6 +82,9 @@ func newQueueLab(t *testing.T, overlap bool) *queueLab {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := ch.Confirm(false); err != nil {
+		t.Fatal(err)
+	}
 	prefix := fmt.Sprintf("intake-%d", time.Now().UnixNano())
 	if err = ch.ExchangeDeclare(prefix, "topic", false, false, false, false, nil); err != nil {
 		t.Fatal(err)
@@ -192,12 +195,15 @@ func (l *queueLab) start() func() {
 
 func (l *queueLab) publish(route string, body []byte) {
 	l.t.Helper()
-	err := l.ch.PublishWithContext(l.ctx, l.b.exchange, route, false, false, amqp.Publishing{
+	sent, err := l.ch.PublishWithDeferredConfirmWithContext(l.ctx, l.b.exchange, route, false, false, amqp.Publishing{
 		DeliveryMode: amqp.Persistent, Body: body,
 		Headers: amqp.Table{"sum": "d,900150983cd24fb0d6963f7d28e17f72", "parts": "1,3,1,0,0"},
 	})
 	if err != nil {
 		l.t.Fatal(err)
+	}
+	if ok, err := sent.WaitContext(l.ctx); err != nil || !ok {
+		l.t.Fatal("RabbitMQ did not confirm test publication")
 	}
 }
 
