@@ -16,57 +16,71 @@
 === RUN   TestChecksumHeaders
 --- PASS: TestChecksumHeaders (0.00s)
 PASS
-ok  	datamart-relay/cmd/bridge	1.253s
+ok  	datamart-relay/cmd/bridge	1.232s
+=== RUN   TestDuplicateWindow
+--- PASS: TestDuplicateWindow (0.00s)
+=== RUN   TestKeyAndHeaderContract
+--- PASS: TestKeyAndHeaderContract (0.00s)
+=== RUN   TestActiveFold
+--- PASS: TestActiveFold (0.00s)
+=== RUN   TestReadCommittedFixedEnd
+--- PASS: TestReadCommittedFixedEnd (0.00s)
+=== RUN   TestGlobalLimitAndConfig
+--- PASS: TestGlobalLimitAndConfig (0.00s)
+=== RUN   TestStatusInputs
+--- PASS: TestStatusInputs (0.00s)
+PASS
+ok  	datamart-relay/cmd/count	1.239s
 ?   	datamart-relay/cmd/failover	[no test files]
 ?   	datamart-relay/cmd/relay	[no test files]
 ?   	datamart-relay/cmd/replay	[no test files]
 === RUN   TestResumeAndSnapshot
 --- PASS: TestResumeAndSnapshot (0.01s)
 PASS
-ok  	datamart-relay/cmd/serve	1.223s
+ok  	datamart-relay/cmd/serve	1.205s
 ?   	datamart-relay/cmd/sharelab	[no test files]
 === RUN   TestKafkaPublicationAge
     backlog_test.go:53: two-minute-old timestamp: legacy policy timed out; dispatch deadline wrote original publication at offset 0
---- PASS: TestKafkaPublicationAge (2.02s)
+--- PASS: TestKafkaPublicationAge (2.00s)
 === RUN   TestSerialGateAndDedup
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:02.1Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:04.33Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000002.cap
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:02.1Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:04.33Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000002.cap
 --- PASS: TestSerialGateAndDedup (0.00s)
 === RUN   TestNeverFetchOutsideVerifiedCAP
-2026/12/16 21:56:03 CAP skipped partition=0 offset=0 reason=invalid-notice
-2026/12/16 21:56:03 CAP skipped partition=0 offset=0 reason=invalid-notice
-2026/12/16 21:56:03 CAP skipped partition=0 offset=0 reason=invalid-notice
-2026/12/16 21:56:03 CAP skipped partition=0 offset=0 reason=invalid-notice
-2026/12/16 21:56:03 CAP skipped partition=0 offset=0 reason=invalid-notice
-2026/12/16 21:56:03 CAP skipped partition=0 offset=0 reason=invalid-notice
-2026/12/16 21:56:03 CAP skipped partition=0 offset=0 reason=invalid-notice
-2026/12/16 21:56:03 CAP skipped partition=0 offset=0 reason=invalid-notice
---- PASS: TestNeverFetchOutsideVerifiedCAP (0.00s)
+2026/12/16 22:03:13 CAP skipped partition=0 offset=0 reason=invalid-notice
+2026/12/16 22:03:13 CAP skipped partition=0 offset=0 reason=invalid-notice
+2026/12/16 22:03:13 CAP skipped partition=0 offset=0 reason=invalid-notice
+2026/12/16 22:03:13 CAP skipped partition=0 offset=0 reason=invalid-notice
+2026/12/16 22:03:13 CAP skipped partition=0 offset=0 reason=invalid-notice
+2026/12/16 22:03:13 CAP skipped partition=0 offset=0 reason=invalid-notice
+2026/12/16 22:03:13 CAP skipped partition=0 offset=0 reason=invalid-notice
+2026/12/16 22:03:13 CAP skipped partition=0 offset=0 reason=invalid-notice
+--- PASS: TestNeverFetchOutsideVerifiedCAP (0.01s)
 === RUN   TestRetrySpacingAndWriteFailure
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:02.1Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:05.33Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:09.56Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:11.79Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:02.1Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:05.33Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:09.56Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:11.79Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
 --- PASS: TestRetrySpacingAndWriteFailure (0.00s)
 === RUN   TestOneProcessPerRole
 --- PASS: TestOneProcessPerRole (0.00s)
 === RUN   TestTemporaryFailurePreservesOffsetUntilRetry
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:02.1Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:05.33Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:09.56Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
-2026/12/16 21:56:03 CAP deferred partition=0 offset=0 reason=upstream-unavailable
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:15.79Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:02.1Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:05.33Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:09.56Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
-2026/12/16 21:56:03 CAP deferred partition=0 offset=0 reason=upstream-unavailable
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:15.79Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:02.1Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:05.33Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:09.56Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP deferred partition=0 offset=0 reason=upstream-unavailable
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:15.79Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:02.1Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:05.33Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:09.56Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP deferred partition=0 offset=0 reason=upstream-unavailable
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:15.79Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
 --- PASS: TestTemporaryFailurePreservesOffsetUntilRetry (0.00s)
 === RUN   TestGoneFileDoesNotBlockPartition
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:02.1Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:05.2Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
-2026/12/16 21:56:03 CAP GET at=2026-12-17T01:50:09.3Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
-2026/12/16 21:56:03 CAP skipped partition=0 offset=0 reason=download-or-checksum
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:02.1Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:05.2Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP GET at=2026-12-17T01:50:09.3Z path=/20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap
+2026/12/16 22:03:13 CAP skipped partition=0 offset=0 reason=download-or-checksum
 --- PASS: TestGoneFileDoesNotBlockPartition (0.00s)
 === RUN   TestRoutesAndSourceTime
 --- PASS: TestRoutesAndSourceTime (0.00s)
@@ -75,7 +89,7 @@ ok  	datamart-relay/cmd/serve	1.223s
 === RUN   TestWindowEviction
 --- PASS: TestWindowEviction (0.00s)
 === RUN   TestOutOfOrderAcks
-2026/12/16 21:56:03 notice rejected at=2026-12-17T02:56:03Z reason=field-count product=other bytes=3 fields=1
+2026/12/16 22:03:13 notice rejected at=2026-12-17T03:03:13Z reason=field-count product=other bytes=3 fields=1
 --- PASS: TestOutOfOrderAcks (0.00s)
 === RUN   TestFailedWriteStaysUnacked
 === RUN   TestFailedWriteStaysUnacked/producer
@@ -94,13 +108,16 @@ ok  	datamart-relay/cmd/serve	1.223s
 === RUN   TestBoundedSafeRejections
 --- PASS: TestBoundedSafeRejections (0.00s)
 PASS
-ok  	datamart-relay/internal/intake	3.323s
-?   	datamart-relay/internal/live	[no test files]
+ok  	datamart-relay/internal/intake	3.297s
+=== RUN   TestDurationWindow
+--- PASS: TestDurationWindow (0.00s)
+PASS
+ok  	datamart-relay/internal/live	1.179s
 === RUN   TestKafkaMaterializer
-2026/12/16 21:56:06 materializer restored from relay-material-test-3ec04f68a816b79ccc1f-active rows=0 sha256=44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
-2026/12/16 21:56:07 materializer restored from relay-material-test-3ec04f68a816b79ccc1f-active rows=1 sha256=8b4f5a5a3117ef1c83b8f27cd7b741e71103b9858d97b5852af7845eeba8cd0b
-2026/12/16 21:56:10 materializer restored from relay-material-test-3ec04f68a816b79ccc1f-active rows=1 sha256=8b4f5a5a3117ef1c83b8f27cd7b741e71103b9858d97b5852af7845eeba8cd0b
---- PASS: TestKafkaMaterializer (5.01s)
+2026/12/16 22:03:18 materializer restored from relay-material-test-958ed65ace97c4fb22ca-active rows=0 sha256=44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+2026/12/16 22:03:19 materializer restored from relay-material-test-958ed65ace97c4fb22ca-active rows=1 sha256=98b1a35c2045499a349bd530228b029f97f039a66d43b30fc27f97dea66f15ed
+2026/12/16 22:03:22 materializer restored from relay-material-test-958ed65ace97c4fb22ca-active rows=1 sha256=98b1a35c2045499a349bd530228b029f97f039a66d43b30fc27f97dea66f15ed
+--- PASS: TestKafkaMaterializer (5.22s)
 === RUN   TestLifecycleAndTombstones
 --- PASS: TestLifecycleAndTombstones (0.00s)
 === RUN   TestExpiryWithoutInput
@@ -110,7 +127,7 @@ ok  	datamart-relay/internal/intake	3.323s
 === RUN   TestRejectMalformedStateAndExcludeTests
 --- PASS: TestRejectMalformedStateAndExcludeTests (0.00s)
 PASS
-ok  	datamart-relay/internal/material	6.276s
+ok  	datamart-relay/internal/material	6.487s
 === RUN   TestReplayFrom
 --- PASS: TestReplayFrom (0.00s)
 === RUN   TestReplayFixedOffsetsAndLateRecords
@@ -124,7 +141,7 @@ ok  	datamart-relay/internal/material	6.276s
 === RUN   TestSignedLatencyAndMissingReceipt
 --- PASS: TestSignedLatencyAndMissingReceipt (0.00s)
 === RUN   TestWindowsAndDailyRollover
---- PASS: TestWindowsAndDailyRollover (0.00s)
+--- PASS: TestWindowsAndDailyRollover (0.01s)
 === RUN   TestPublicMetadataAndReadOnlyRoutes
 --- PASS: TestPublicMetadataAndReadOnlyRoutes (0.00s)
 === RUN   TestStreamEveryMergedCursor
@@ -132,17 +149,17 @@ ok  	datamart-relay/internal/material	6.276s
 === RUN   TestStreamMinuteGapAcrossDiskReload
 --- PASS: TestStreamMinuteGapAcrossDiskReload (0.02s)
 === RUN   TestStreamEvictionRequiresExplicitReset
---- PASS: TestStreamEvictionRequiresExplicitReset (0.17s)
+--- PASS: TestStreamEvictionRequiresExplicitReset (0.15s)
 === RUN   TestStreamTailAndConnectionLimit
 --- PASS: TestStreamTailAndConnectionLimit (0.01s)
 PASS
-ok  	datamart-relay/internal/monitor	1.650s
+ok  	datamart-relay/internal/monitor	1.528s
 === RUN   TestKafkaRecovery
---- PASS: TestKafkaRecovery (2.35s)
+--- PASS: TestKafkaRecovery (1.00s)
 === RUN   TestMessageLifecycles
 --- PASS: TestMessageLifecycles (0.00s)
 === RUN   TestResumeAfterEveryPrefix
---- PASS: TestResumeAfterEveryPrefix (0.03s)
+--- PASS: TestResumeAfterEveryPrefix (0.02s)
 === RUN   TestOldReaderLeavesTwoStaleMessages
 --- PASS: TestOldReaderLeavesTwoStaleMessages (0.00s)
 === RUN   TestIDAndDigest
@@ -150,9 +167,9 @@ ok  	datamart-relay/internal/monitor	1.650s
 === RUN   TestMultipleInfoExpiry
 --- PASS: TestMultipleInfoExpiry (0.00s)
 === RUN   TestReorderedDeliveriesConverge
---- PASS: TestReorderedDeliveriesConverge (0.14s)
+--- PASS: TestReorderedDeliveriesConverge (0.15s)
 PASS
-ok  	datamart-relay/internal/replay	3.804s
+ok  	datamart-relay/internal/replay	2.454s
 === RUN   TestCAPLifecycles
 --- PASS: TestCAPLifecycles (0.00s)
 === RUN   TestInvalidCAP
@@ -182,4 +199,4 @@ ok  	datamart-relay/internal/replay	3.804s
 === RUN   TestDownloadBlocksRewrittenURL
 --- PASS: TestDownloadBlocksRewrittenURL (0.00s)
 PASS
-ok  	datamart-relay/internal/source	1.244s
+ok  	datamart-relay/internal/source	1.225s

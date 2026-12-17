@@ -2,9 +2,15 @@
 
 This is a demonstration guide. Keep the scope of personal work separate from what the program proves. The run IDs, metrics and implementation choices refer to this repository.
 
-## A 45-second route
+## Start with the live path
 
-1. Open [the replay](https://ziaoliu.io/pages/datamart-relay/). Click **Watch the replay**. Explain that a weather app can have the wrong list even after reading every message.
+Open [Live](https://ziaoliu.io/pages/datamart-relay/#live). Select the bridge and Kafka. Trace one observation by its position in the stream. Switch to **Replay from Kafka**, select **10 minutes ago**, then **Start replay**. The result is bounded. Each partition has its own order. No CAP file download is needed.
+
+For a failure example, compare the first two-minute outage with the repeat in [the decisions](../DECISIONS.md). Explain why putting the source publication time in a record changed the client timeout behavior. Reproduce it with the local TestKafkaPublicationAge regression. Only describe changes you can personally explain or reproduce.
+
+## A 45-second route through the recorded lab
+
+1. Open [the replay](https://ziaoliu.io/pages/datamart-relay/#lab). Click **Watch the replay**. Explain that a weather app can have the wrong list even after reading every message.
 2. Select **F**. Kafka has reached offset 7. The last record the reader applied was offset 2. It committed **3**, the next record to read. Its display still contains B and U.
 3. Select the return arrow. The reader catches up through offset 7. C cancels U, D cancels E before E arrives, and receiving U again cannot reactivate it. F is expired at the evaluation time. The active list contains only B.
 4. Advance to G. Compare B and G with the four IDs retained by the reader that ignored cancellations. A new group can apply a fix without asking the publisher to resend anything.

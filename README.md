@@ -1,12 +1,48 @@
 # Datamart Relay
 
-[Watch the recorded experiment](https://ziaoliu.io/pages/datamart-relay/) · [Inspect the main run](site/run.json) · [Repeat the analysis](scripts/repeat.py)
+A learning project on Confluent Cloud and Apache Kafka — by Ziao Liu
+
+[Live monitor](https://ziaoliu.io/pages/datamart-relay/) · [Status](https://ziaoliu.io/pages/datamart-relay/api/status) · [Release checks](STATE.md) · [Design decisions](DECISIONS.md) · [Operations](docs/live.md)
+
+I wanted to see what happens to a weather notification after a consumer has acknowledged it. The source queue can keep a backlog while a reader is away. Once a reader has acknowledged that backlog, I still want to replay a time window and check a change to my code. The relay stores those notifications in Kafka. You can try a bounded replay from the last ten minutes on the same page as the live stream.
+
+## Follow a live notice
+
+```text
+MSC Datamart ── one AMQPS connection ── Go bridge
+                                         ├─ dd.notify.obs ──────────────────────┐
+                                         └─ dd.notify.alerts ──────────────────┤
+                                                │                              │
+                                        fetcher · HTTPS CAP only               │
+                                                │                              │
+                                         alerts.cap · original bytes           │
+                                                │                              │
+                                    transactional materializer                 │
+                                                │                              │
+                                         alerts.active ────────────────────────┤
+                                                                               ↓
+                                                               read-only API → browser
+```
+
+Select a stage in the diagram to inspect its measurements. The browser samples up to five events per second. The API retains the recent merged order for reconnects. A Kafka replay reads notification topics at a fixed boundary without advancing either consumer group. The active view lists public metadata and links to the official documents. It starts with alerts received since intake began. It cannot reconstruct older alerts from outside that history.
+
+The live path uses Go, franz-go, a Basic Kafka cluster and four containers on one ARM64 host. Read the three short routines in order when tracing failures.
+
+1. [Forward and acknowledge](internal/intake/forward.go) binds each Kafka result to its own AMQP delivery. The handoff can repeat.
+2. [Commit a batch](internal/material/transaction.go) writes active changes and advances input offsets together. HTTP and AMQP operations remain outside this transaction.
+3. [Resume the stream](internal/monitor/stream.go) maps a topic, partition and offset to a position in the API journal. [Historical replay](internal/monitor/replay.go) uses Kafka time lookup.
+
+This is an independent learning project unaffiliated with ECCC, Confluent or IBM. Use [weather.gc.ca](https://weather.gc.ca/) for official warnings. Data Source: Environment and Climate Change Canada. [End-use licence](https://eccc-msc.github.io/open-data/licence/readme_en/). Apache Kafka is a trademark of the Apache Software Foundation. All trademarks belong to their respective owners. AI assisted with implementation, testing and the illustration.
+
+## Lab · recorded on a local cluster
+
+[Watch the recorded experiment](https://ziaoliu.io/pages/datamart-relay/#lab) · [Inspect the main run](site/run.json) · [Repeat the analysis](scripts/repeat.py)
 
 A weather app reads every update, acknowledges every message, and still shows two alerts that were cancelled. Can a fixed reader recover the right answer without calling the upstream service again?
 
 The demo takes about 25 seconds. Pause at **F** to see five records waiting while the reader still shows B and U. Advance one step. The consumer removes U and remembers a cancellation that arrived before its target. When G arrives, compare the last two rows in the reader table. The original rule leaves two stale alerts, E and U. A new consumer group replays the same Kafka partition and ends with B and G.
 
-## What actually ran
+## Recorded measurements
 
 The lab used Go 1.26, franz-go 1.22.4 and three Apache Kafka 4.4.0 KRaft nodes in Docker on **one** Apple Silicon Mac. Each experiment had one input partition to make the order explicit. Replication factor was three, minimum in-sync replicas two, producer acknowledgements all. The browser animates recorded steps at a readable pace. The lab only listens on loopback. No cloud cluster is needed.
 
@@ -24,7 +60,7 @@ The lab used Go 1.26, franz-go 1.22.4 and three Apache Kafka 4.4.0 KRaft nodes i
 
 The nine CAP deliveries are **synthetic**, with eight unique message identities. The CAP and observation checks use separate public AMQPS subscriptions. The share-group trial uses controlled job labels with no HTTP side effects. The failover test uses numbered values. These are separate experiments with different inputs.
 
-## Architecture and limits
+## Lab architecture and limits
 
 ```text
 Public MSC Datamart → AMQPS → Go bridge → Kafka → independent readback
@@ -45,7 +81,7 @@ Verified run JSON → interactive static site
 - The state model tracks message lifetimes within a bounded fixture. It does not compute geographic coverage or handle an unbounded history. Identity lookup is expected O(1), suppressing k targets takes O(k), and enumerating n retained identities and sorting a active IDs takes O(n + a log a). A production implementation would need a retention and state-pruning policy.
 - Replay requires the input to have reached Kafka and still be retained. The local lab configures 24-hour log retention. The actual deletion time depends on segments and cleanup. Reports survive independently. There is no claim of recovery from an entire host outage or a quantified ECCC delivery guarantee.
 
-## Reproduce
+## Reproduce the lab
 
 Use Go 1.26 or a Go installation with automatic toolchain selection, Docker Compose v2 and Python 3.10+. Run these commands in this directory. All tests here use local, synthetic inputs unless the separate public capture command is explicitly invoked.
 
@@ -73,7 +109,7 @@ The repeat command requires an unused output directory. Each run uses fresh topi
 
 **Optional fault injection** stops one broker in this dedicated Compose project. Finish other experiments first. Run `go run ./cmd/failover -stop-local-leader > .local/failover.json` from this directory. The command restarts the broker and waits for all three replicas. If the command itself is interrupted, run `docker compose up -d`. The measured 13.779 s between acknowledgements includes Docker invocation and client retries.
 
-**Optional public intake** is described in [source notes](docs/source.md). No experiment injects faults into the public service. To stop the local containers while keeping their data, run `docker compose --profile boundary stop`.
+**Historical one-shot intake** is described in [source notes](docs/source.md). Keep it off while the live bridge is connected. No experiment injects faults into the public service. To stop the local containers while keeping their data, run `docker compose --profile boundary stop`.
 
 ## Inspect the recorded run offline
 
@@ -88,7 +124,7 @@ curl -sS 'http://127.0.0.1:8787/v1/alerts/active?offset=2'
 curl -NsS http://127.0.0.1:8787/v1/alerts/stream
 ```
 
-The active endpoint returns the recorded state after the requested offset or after the last delivery by default. Each SSE event includes an ID tied to the run digest, single partition and offset. Send that value in `Last-Event-ID` to receive the remaining suffix. A mismatched recording returns 410, a completed cursor 204. The API has no live weather feed or public admin route.
+The active endpoint returns the recorded state after the requested offset or after the last delivery by default. Each SSE event includes an ID tied to the run digest, single partition and offset. Send that value in `Last-Event-ID` to receive the remaining suffix. A mismatched recording returns 410, a completed cursor 204. This optional loopback API serves the recording. The public live API uses the separate relay binary.
 
 ## Attribution
 

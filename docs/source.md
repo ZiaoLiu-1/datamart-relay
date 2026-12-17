@@ -1,4 +1,6 @@
-# Capturing one public notice
+# One-shot source experiment · historical lab
+
+The continuous service now owns the one public AMQPS connection. Do not launch these historical one-shot examples concurrently. Use the [live runbook](live.md) and inspect retained data first.
 
 The [CAP receipt](../site/cap.json) records one real announcement received on December 17, 2026 at 01:57 UTC. The bridge downloaded the 39,697-byte file, checked its announced length and content digest, parsed two info blocks and three references, then stored the original bytes in Kafka. After closing AMQPS, a new Kafka reader verified the stored bytes using SHA-256 and parsed them again. A second command verified the receipt against the original local log. The two single-partition topics both assigned offset zero. This first receipt used implicit partition zero. Subsequent captures also include the partition numbers.
 

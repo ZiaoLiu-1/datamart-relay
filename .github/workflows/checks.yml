@@ -17,7 +17,8 @@ jobs:
           test -z "$(gofmt -l cmd internal)"
           go vet ./...
           go test -race ./...
-          node --check site/replay.js
+          for script in site/*.js; do node --check "$script"; done
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./...
           python3 scripts/repeat.py --summarize --output evidence/repeats | diff -u site/repeats.json -
       - name: Start isolated services
         run: |
@@ -25,7 +26,7 @@ jobs:
           timeout 90 sh -c 'until docker compose exec -T k1 /opt/kafka/bin/kafka-metadata-quorum.sh --bootstrap-server k1:9092 describe --status > /dev/null 2>&1; do sleep 2; done'
       - name: Check offsets, transactions, redelivery and dead-letter routing
         run: |
-          RELAY_TEST_BROKERS=127.0.0.1:19092 go test -race -count=1 -run TestKafkaRecovery ./internal/replay
+          RELAY_TEST_BROKERS=127.0.0.1:19092 go test -race -count=1 -p 1 ./...
           go run ./cmd/boundary
           go run ./cmd/sharelab
       - name: Stop the disposable CI stack
