@@ -12,6 +12,9 @@ import (
 )
 
 const (
+	Quarantine    = "dd.notify.quarantine"
+	RequeueGroup  = "relay-requeue-v1"
+	RequeueTxnID  = "relay-requeue-txn-v1"
 	Alerts        = "dd.notify.alerts"
 	Obs           = "dd.notify.obs"
 	CAP           = "alerts.cap"
