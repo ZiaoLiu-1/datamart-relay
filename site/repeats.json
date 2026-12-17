@@ -1,0 +1,130 @@
+{
+  "scenario": "One host, three brokers. Controlled restart with five waiting synthetic CAP deliveries. Fixed 300 ms gap setting.",
+  "timing": "From restoring state and opening the reader through processing and committing the backlog. Excludes the offline interval.",
+  "verified_runs": 20,
+  "min_ms": 34.07,
+  "median_ms": 51.9915,
+  "max_ms": 82.803,
+  "runs": [
+    {
+      "recorded_at": "2026-12-17T01:54:07.918265Z",
+      "offline_ms": 1592.959,
+      "catch_up_ms": 64.458,
+      "sha256": "8b6623cd7d4e531bfabe9ba8f7761cf52bab6b61944a929026f0432e4f195891"
+    },
+    {
+      "recorded_at": "2026-12-17T01:54:12.243589Z",
+      "offline_ms": 1645.044,
+      "catch_up_ms": 52.103,
+      "sha256": "de4073555fcca2dce247915e097687118a38b70b4f85b10f3d3637b1530b9c83"
+    },
+    {
+      "recorded_at": "2026-12-17T01:54:15.573183Z",
+      "offline_ms": 1679.276,
+      "catch_up_ms": 62.207,
+      "sha256": "a37e7006016287a1dbc5af921d5d9bbd0806ac80de60820290803175aebf0086"
+    },
+    {
+      "recorded_at": "2026-12-17T01:54:19.303887Z",
+      "offline_ms": 1613.989,
+      "catch_up_ms": 45.575,
+      "sha256": "1f0cf15eaf0ffd049645dfadd044d29ba58100aabc1debd82a96c4c795e88cd9"
+    },
+    {
+      "recorded_at": "2026-12-17T01:54:23.489421Z",
+      "offline_ms": 1604.019,
+      "catch_up_ms": 47.86,
+      "sha256": "82c0625009b7687338cbe99b08a3b47a1d556b51572f9f2e41094b3140b030bc"
+    },
+    {
+      "recorded_at": "2026-12-17T01:54:27.301545Z",
+      "offline_ms": 1604.897,
+      "catch_up_ms": 62.144,
+      "sha256": "9f52e4e8dc2babb0d31a0f77c76f89a65cf8f80fb36ce7ab71633755f8de0328"
+    },
+    {
+      "recorded_at": "2026-12-17T01:54:30.949985Z",
+      "offline_ms": 1596.995,
+      "catch_up_ms": 78.232,
+      "sha256": "30057f73ea1f4676a94efea5e1b787cf61ca253e72d9b22e4660b7375489cd07"
+    },
+    {
+      "recorded_at": "2026-12-17T01:54:35.765926Z",
+      "offline_ms": 1679.553,
+      "catch_up_ms": 82.803,
+      "sha256": "67a32cf5b9842608cf49b5f46760333c1e7ae2da333b6c06ad9fdb89faff5aaf"
+    },
+    {
+      "recorded_at": "2026-12-17T01:54:40.054386Z",
+      "offline_ms": 1618.145,
+      "catch_up_ms": 55.76,
+      "sha256": "768e768ce610909abf5f443022264537e3fbbfc8560349bd64de5fe49ae5a3af"
+    },
+    {
+      "recorded_at": "2026-12-17T01:54:44.287068Z",
+      "offline_ms": 1613.153,
+      "catch_up_ms": 46.495,
+      "sha256": "a380b8b9c503209c12ff4f4d9e394407aeab101df7b7c3f84ef67cbaafdecf85"
+    },
+    {
+      "recorded_at": "2026-12-17T01:54:47.903665Z",
+      "offline_ms": 1643.445,
+      "catch_up_ms": 54.568,
+      "sha256": "83b8719e64dfde1a1a0ed1cbeca68ac8a7418770f5e85bf84a069893fe0fc704"
+    },
+    {
+      "recorded_at": "2026-12-17T01:54:52.210344Z",
+      "offline_ms": 1568.658,
+      "catch_up_ms": 45.283,
+      "sha256": "aeffe0d0ee4a36598f54da852c5e91228e0847ae06c12026bc3f7c021ebc7e30"
+    },
+    {
+      "recorded_at": "2026-12-17T01:54:55.760384Z",
+      "offline_ms": 1565.812,
+      "catch_up_ms": 51.88,
+      "sha256": "d9c36d354b0fad2d84aef64a0ee13317bbd616d79e23cef8e87ff9fecd90d1ff"
+    },
+    {
+      "recorded_at": "2026-12-17T01:54:58.828855Z",
+      "offline_ms": 1639.137,
+      "catch_up_ms": 50.126,
+      "sha256": "f981a8fc58a0efb5cb55927888821f309ce1165980374f5ba8b7d623c064cee1"
+    },
+    {
+      "recorded_at": "2026-12-17T01:55:02.871621Z",
+      "offline_ms": 1583.098,
+      "catch_up_ms": 34.07,
+      "sha256": "27782e430bf9fc65a2460ff916ac7f90819fef3670067807fa1efd819f8ba36c"
+    },
+    {
+      "recorded_at": "2026-12-17T01:55:06.544862Z",
+      "offline_ms": 1599.694,
+      "catch_up_ms": 59.115,
+      "sha256": "c62a87ebb0bbe7eaa77d86c3f634b3a7a7b9ae598a0c3e7479863cbfba40aba9"
+    },
+    {
+      "recorded_at": "2026-12-17T01:55:10.131966Z",
+      "offline_ms": 1592.095,
+      "catch_up_ms": 51.648,
+      "sha256": "a8d933348f7f1187d0d026f9eb9d064f0df0f3d15210665867e23f492e53d4c0"
+    },
+    {
+      "recorded_at": "2026-12-17T01:55:13.692673Z",
+      "offline_ms": 1612.708,
+      "catch_up_ms": 47.642,
+      "sha256": "60767a8bdd3d780cabd7f5cfd67973e469cce83173539de59f5b7b1a17a6c376"
+    },
+    {
+      "recorded_at": "2026-12-17T01:55:16.983233Z",
+      "offline_ms": 1619.522,
+      "catch_up_ms": 35.156,
+      "sha256": "13fcaf5f27d1659474ec4def4ac4c164225d50bb23efccedddb8220f8f05409a"
+    },
+    {
+      "recorded_at": "2026-12-17T01:55:20.397818Z",
+      "offline_ms": 1591.547,
+      "catch_up_ms": 53.813,
+      "sha256": "a641912389e9155002a5be90ae56e92fd3c829bf31c0c79f7f5151b805958e2e"
+    }
+  ]
+}

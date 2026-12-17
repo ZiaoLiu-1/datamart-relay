@@ -1,0 +1,37 @@
+{
+  "recorded_at": "2026-12-17T01:53:16.718443Z",
+  "input": "synthetic download outcomes, no HTTP",
+  "actions": [
+    {
+      "task": "fetch-ok",
+      "offset": 0,
+      "delivery_count": 1,
+      "ack": "ACCEPT"
+    },
+    {
+      "task": "fetch-retry",
+      "offset": 1,
+      "delivery_count": 1,
+      "ack": "RELEASE"
+    },
+    {
+      "task": "fetch-retry",
+      "offset": 1,
+      "delivery_count": 2,
+      "ack": "ACCEPT"
+    },
+    {
+      "task": "fetch-invalid",
+      "offset": 2,
+      "delivery_count": 1,
+      "ack": "REJECT"
+    }
+  ],
+  "ordinary_reader": [
+    "fetch-ok",
+    "fetch-retry",
+    "fetch-invalid"
+  ],
+  "broker_dlq_task": "fetch-invalid",
+  "verified": true
+}

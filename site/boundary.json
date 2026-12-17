@@ -1,0 +1,35 @@
+{
+  "recorded_at": "2026-12-17T01:50:36.624716Z",
+  "setup": "Local RabbitMQ classic queue and Apache Kafka. Nine synthetic CAP deliveries, including one intentional duplicate.",
+  "trials": [
+    {
+      "action": "Kafka confirmation, then AMQP ack",
+      "published_to_amqp": 9,
+      "redelivered_at_kafka_offsets": [],
+      "acked_on_amqp": 9,
+      "remaining_on_queue": 0,
+      "replayed_from_kafka": 9,
+      "duplicate_inputs": 1,
+      "active_ids": [
+        "B",
+        "G"
+      ]
+    },
+    {
+      "action": "After writing U to Kafka, close the AMQP channel once before sending its ack",
+      "published_to_amqp": 9,
+      "redelivered_at_kafka_offsets": [
+        3
+      ],
+      "acked_on_amqp": 9,
+      "remaining_on_queue": 0,
+      "replayed_from_kafka": 10,
+      "duplicate_inputs": 2,
+      "active_ids": [
+        "B",
+        "G"
+      ]
+    }
+  ],
+  "verified": true
+}

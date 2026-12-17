@@ -1,0 +1,12 @@
+{
+  "source": "Environment and Climate Change Canada",
+  "binding": "v02.post.*.WXO-DD.observations.swob-ml.#",
+  "published_at": "2026-12-17T01:49:55.382Z",
+  "received_at": "2026-12-17T01:49:57.46552Z",
+  "notice_offset": 0,
+  "notice_partition": 0,
+  "notice_bytes": 138,
+  "notice_sha256": "8e3592ce6a1065570a5618a4ef1126f9c06f903ce2c7eb8247ca3c23b06db638",
+  "ack_sent_at": "2026-12-17T01:49:57.509094Z",
+  "readback_verified": true
+}

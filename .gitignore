@@ -1,0 +1,11 @@
+.DS_Store
+.local/
+.env
+.env.*
+*.pem
+*.key
+bin/
+coverage.out
+*.log
+*.test
+node_modules/

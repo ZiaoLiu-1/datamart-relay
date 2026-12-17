@@ -1,0 +1,17 @@
+# Datamart Relay release record
+
+2026-12-16 Toronto (2026-12-17 UTC). The user authorized Mac implementation and testing for this project while Desktop was offline. The Mac project is the single engineering copy for this exception. Only the static site and seven sanitized JSON receipts were published to [the project page](https://ziaoliu.io/pages/datamart-relay/). No portfolio-home, cloud, security or shared reverse-proxy configuration changes were required.
+
+## Verified
+
+- The [run](site/run.json) and [20 separate trials](site/repeats.json) executed against three local Kafka 4.4.0 KRaft nodes. All 20 additional trials matched the expected B and G. Their individual reports live under [evidence/repeats](evidence/repeats/). The timing median is 51.9915 ms. The headline run took 53.655 ms.
+- The [AMQP experiment](site/boundary.json) closed one RabbitMQ channel between the Kafka and AMQP acknowledgements. The new delivery occupied another Kafka offset. The [share group test](site/share.json) separately verified native dead-letter handling and redelivery.
+- Killing the current partition leader in the isolated Compose lab produced a 13.779398 second acknowledgement gap including command overhead. All 4,096 ordered payloads matched after recovery. See the [receipt](site/failover.json). This run preceded a narrow follow-up to check for a local Docker socket and request cleanup on interruption. The follow-up compiled and passed vet. The destructive test was not repeated for those guards.
+- A [39,697-byte public CAP document](site/cap.json) and [138-byte surface observation notice](site/source.json) each passed independent offset and checksum verification. Public capture was stopped. The original payloads were kept in the private local Kafka data volumes with finite retention. They are absent from the published site and portable source archive.
+- [17 top-level Go tests](evidence/checks.txt) passed under the race detector with the Kafka integration enabled. Local module verification, vet, gofmt, JavaScript syntax checks and a Linux ARM64 cross-build passed. The CI definition is provided for future use. No hosted CI run or hosted Kafka deployment is claimed.
+- The static publisher preview and deployment succeeded. All 16 files matched the [SHA-256 manifest](evidence/site.sha256) over HTTPS. Desktop and narrow Chrome checks exercised stopping, resuming, stepping through five waiting messages, the final B and G state, the faulty comparison and the record ledger. The final page was checked at 1,960 and 391 CSS pixels. A small viewport emulates layout and does not validate a physical phone.
+- The local HTTP recording API was exercised on loopback. Its automated tests check all reconnect positions, malformed and stale cursors, an altered state, and a completed stream. The site itself requires no running API. The three brokers, test queue and local server were stopped after verification.
+
+## Where to resume
+
+See the [runbook](README.md), [source contract](docs/source.md), [share lab](docs/share.md) and [interview route](docs/interview.md). The project does not try to run continuous national alert coverage. The share-group experiment is separate from the bounded CAP downloader. The public site cannot trigger broker operations. No Confluent resources were created or altered, and there is no public code repository or job submission in this release. Verify personal contribution before using this project in application materials.

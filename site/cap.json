@@ -1,0 +1,17 @@
+{
+  "source": "Environment and Climate Change Canada",
+  "binding": "v02.post.*.WXO-DD.alerts.cap.#",
+  "published_at": "2026-12-17T01:57:36.843Z",
+  "received_at": "2026-12-17T01:57:45.265177Z",
+  "redelivered": false,
+  "notice_offset": 0,
+  "cap_offset": 0,
+  "cap_bytes": 39697,
+  "cap_sha256": "17d030035705b96bfc187657e3e7bd744927e369039d0858886cb13ca15ac1fc",
+  "source_size_verified": true,
+  "source_digest_verified": true,
+  "ack_sent_at": "2026-12-17T01:57:45.52643Z",
+  "readback_verified": true,
+  "info_blocks": 2,
+  "references": 3
+}

@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Datamart Relay — Replay the storm | Ziao Liu</title>
+  <link rel="canonical" href="https://ziaoliu.io/pages/datamart-relay/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Datamart Relay · Replay the storm">
+  <meta property="og:description" content="Follow a Kafka consumer through a disconnect, then replay the same log to fix two stale alerts. A Go experiment by Ziao Liu.">
+  <meta property="og:url" content="https://ziaoliu.io/pages/datamart-relay/">
+  <meta property="og:image" content="https://ziaoliu.io/pages/datamart-relay/storm.webp">
+  <meta property="og:image:alt" content="A blue storm cloud over a forest, drawn like a weather atlas.">
+  <meta name="description" content="Explore a recorded Apache Kafka experiment. Follow nine synthetic weather messages through a consumer outage, then replay the log to correct two stale alerts.">
+  <meta name="theme-color" content="#faf0df">
+  <link rel="icon" type="image/svg+xml" href="./mark.svg">
+  <link rel="preload" href="./fraunces.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./replay.js?v=f98a844d5ea5"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#experiment">Skip to experiment</a>
+  <header class="masthead">
+    <nav class="wrap" aria-label="Main">
+      <a class="brand" href="#top"><img width="32" height="20" src="./mark.svg" alt="">Datamart Relay</a>
+      <a href="#experiment">Experiment</a>
+      <a href="#method">Method</a>
+      <a class="author" href="https://ziaoliu.io/">Ziao Liu <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <img class="storm" src="./storm.webp" alt="" width="1672" height="941" fetchpriority="high">
+      <div class="wrap">
+        <div class="eyebrow">Apache Kafka <span>/</span> Go</div>
+        <h1 id="title">Replay the<br>storm<span>.</span></h1>
+        <p>What happens to weather alerts<br>when a consumer goes offline?</p>
+        <div class="actions">
+          <a class="button" id="watch" href="#experiment"><span class="play" aria-hidden="true"></span>Watch the replay</a>
+          <a class="underline" href="#method">How it works</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section" id="experiment" aria-labelledby="recovery-title" tabindex="-1">
+      <div class="section-head">
+        <h2 id="recovery-title"><span>01</span>Consumer recovery</h2>
+        <span class="caption">Recorded run <b>·</b> Synthetic alerts</span>
+      </div>
+      <noscript>Turn on JavaScript to explore the replay or <a href="./run.json">read the original recording</a>.</noscript>
+      <div id="pending" hidden>Opening the recording…</div>
+      <div id="error" role="alert" hidden>
+        <p>The recording couldn’t be verified. Try loading it again or <a href="./run.json">inspect the JSON</a>.</p>
+        <button class="button" id="retry" type="button">Load recording</button>
+      </div>
+      <div id="player" hidden>
+        <div id="track" class="track">
+          <div class="row-labels"><span>Kafka log</span><span>Consumer</span></div>
+          <div id="timeline" class="timeline" role="group" aria-label="Replay steps. Use the arrow keys or choose a message.">
+            <span class="rail log-rail"></span>
+            <span class="rail consumer-rail"></span>
+            <span class="gap">Offline</span>
+          </div>
+        </div>
+        <div class="transport">
+          <button id="toggle" type="button" class="button"><span class="play" aria-hidden="true"></span><span id="mode">Play</span></button>
+          <button id="prev" class="step" type="button" aria-label="Previous step" title="Previous step">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4v16M19 4 9 12l10 8Z"/></svg>
+          </button>
+          <button id="next" class="step" type="button" aria-label="Next step" title="Next step">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 4v16M5 4l10 8-10 8Z"/></svg>
+          </button>
+          <span class="counter" id="counter"></span>
+          <span class="note">Steps follow event order. Timing is slowed for playback.</span>
+        </div>
+
+        <div class="inspector">
+          <div class="story">
+            <div id="phase" class="caption"></div>
+            <h3 id="story-title"></h3>
+            <p id="story-detail"></p>
+          </div>
+          <dl class="readings">
+            <div><dt>Last written offset</dt><dd id="written"></dd></div>
+            <div><dt>Last read offset</dt><dd id="read"></dd></div>
+            <div><dt>Waiting to be read</dt><dd id="backlog"></dd></div>
+            <div><dt>Active alert IDs</dt><dd id="current-state"></dd></div>
+            <div><dt>With cancellations ignored</dt><dd id="legacy-state"></dd></div>
+          </dl>
+        </div>
+        <p class="sr" id="announcement" aria-live="polite" aria-atomic="true"></p>
+      </div>
+    </section>
+
+    <section id="results" class="section ruled" aria-labelledby="results-title" hidden>
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="results-title"><span>02</span>Rebuilding the alert list</h2>
+          <span class="caption" id="run-date"></span>
+        </div>
+        <div class="spread">
+          <div>
+            <h3 id="verdict"></h3>
+            <p id="problem"></p>
+            <p id="solution"></p>
+            <p id="measured"></p>
+          </div>
+          <div>
+            <table>
+              <caption>Active alerts at <span id="asof"></span> in the test scenario</caption>
+              <thead><tr><th scope="col">Reader</th><th scope="col">Active IDs</th><th scope="col">Extra IDs</th></tr></thead>
+              <tbody id="comparison"></tbody>
+            </table>
+            <p class="fine">The expected list was worked out by hand before the run.</p>
+          </div>
+        </div>
+        <details id="ledger">
+          <summary>Inspect all nine records</summary>
+          <p class="fine">Offsets refer to the input partition. An identical message can appear at two different offsets. Times below are measured from the start of the run.</p>
+          <div class="scroll" role="region" aria-label="Message log" tabindex="0">
+            <table class="event-table">
+              <thead><tr><th scope="col">Offset</th><th scope="col">ID</th><th scope="col">Type</th><th scope="col">References</th><th scope="col">Write ack</th><th scope="col">Read</th><th scope="col">Outcome</th><th scope="col">Active IDs</th></tr></thead>
+              <tbody id="records"></tbody>
+            </table>
+          </div>
+        </details>
+        <div class="report">
+          <a class="button" href="./run.json" download="datamart-relay-run.json">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v14m-6-6 6 6 6-6M3 17v4h18v-4"/></svg>
+            Download run JSON
+          </a>
+          <p id="topology" class="fine"></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="method" class="section ruled" aria-labelledby="method-title">
+      <div class="wrap">
+        <div class="section-head"><h2 id="method-title"><span>03</span>Method</h2></div>
+        <div class="spread">
+          <div>
+            <h3>Why keep the log?</h3>
+            <p>Imagine finding a bug after a weather app has already acknowledged a cancellation. A longer queue timeout helps during an outage. It won’t bring that acknowledged message back.</p>
+            <p>Kafka keeps the record for a configured period. A second reader can start at the beginning and run the corrected code while the original reader keeps its place.</p>
+          </div>
+          <ol class="procedure">
+            <li>
+              <h4>Write a controlled sequence.</h4>
+              <p>A Go producer writes synthetic Common Alerting Protocol (CAP) messages to Apache Kafka. One arrives late, another arrives twice, and one expires exactly at the test cutoff.</p>
+            </li>
+            <li>
+              <h4>Stop the consumer.</h4>
+              <p>After three records, the reader saves its next position and stops. Five more records arrive. The same consumer group resumes from its saved offset and catches up before the final record.</p>
+            </li>
+            <li>
+              <h4>Replay with a fix.</h4>
+              <p>A deliberately faulty rule ignores cancellations. A new group reads the same log with the corrected rule. The test compares the actual IDs against the expected set, so a missing alert can’t hide behind an extra one.</p>
+            </li>
+          </ol>
+        </div>
+        <p class="limits">This independent experiment covers a consumer interruption on one host. Replay can only recover records that reached Kafka and are still retained. The page plays a saved run and provides no live weather warnings.</p>
+        <div class="references">
+          <a href="#source">See the real CAP capture <span aria-hidden="true">↓</span></a>
+          <a href="https://eccc-msc.github.io/open-data/msc-datamart/amqp_en/">MSC Datamart notifications <span aria-hidden="true">↗</span></a>
+          <a href="https://docs.oasis-open.org/emergency/cap/v1.2/CAP-v1.2.html">CAP 1.2 specification <span aria-hidden="true">↗</span></a>
+          <a href="https://kafka.apache.org/44/design/design/">Kafka design <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+    <section id="checks" class="section ruled" aria-labelledby="checks-title">
+      <div class="wrap">
+        <div class="section-head"><h2 id="checks-title"><span>04</span>Additional checks</h2></div>
+        <article id="source" class="check">
+          <h4>Real CAP capture</h4>
+          <div>
+            <p id="cap-detail">A separate check followed one public MSC Datamart alert notification through the bridge.</p>
+            <p class="fine">Data Source: Environment and Climate Change Canada. <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">Data licence</a>. Independent project. No official affiliation or endorsement.</p>
+          </div>
+          <a href="./cap.json" download="datamart-relay-cap.json">CAP receipt <span aria-hidden="true">↓</span></a>
+        </article>
+        <article class="check">
+          <h4>Repeatability</h4>
+          <p id="repeat-detail">Twenty independent reruns used the same nine messages on fresh Kafka topics.</p>
+          <a href="./repeats.json" download="datamart-relay-repeats.json">Timings JSON <span aria-hidden="true">↓</span></a>
+        </article>
+        <article class="check">
+          <h4>Redelivery after a disconnect</h4>
+          <p id="boundary-detail">A local RabbitMQ queue delivered the same synthetic messages to a Kafka bridge in two trials.</p>
+          <a href="./boundary.json" download="datamart-relay-boundary.json">Boundary JSON <span aria-hidden="true">↓</span></a>
+        </article>
+        <article id="transaction" class="check" hidden>
+          <h4>Aborted write</h4>
+          <p id="abort-detail"></p>
+          <a href="./run.json" download="datamart-relay-run.json">Run JSON <span aria-hidden="true">↓</span></a>
+        </article>
+        <article class="check">
+          <h4>One log, two readers</h4>
+          <p id="share-detail">A Kafka share group handled three synthetic jobs while an independent reader inspected the original log.</p>
+          <a href="./share.json" download="datamart-relay-share.json">Share group JSON <span aria-hidden="true">↓</span></a>
+        </article>
+        <article class="check">
+          <h4>Partition leader failure</h4>
+          <p id="failure-detail">A separate test stopped the broker leading one partition while the other two brokers stayed online. The input was a sequence of numbered test records.</p>
+          <a href="./failover.json" download="datamart-relay-failover.json">Failover JSON <span aria-hidden="true">↓</span></a>
+        </article>
+        <article id="observation" class="check">
+          <h4>Observation notice</h4>
+          <div>
+            <p id="source-detail">A separate test subscribed to public weather observation notifications over AMQPS.</p>
+          </div>
+          <a href="./source.json" download="datamart-relay-source.json">Source JSON <span aria-hidden="true">↓</span></a>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer class="ruled">
+    <div class="wrap">
+      <a class="brand" href="#top"><img width="32" height="20" src="./mark.svg" alt="">Datamart Relay</a>
+      <a href="https://ziaoliu.io/">Ziao Liu <span aria-hidden="true">↗</span></a>
+      <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
+    </div>
+  </footer>
+</body>
+</html>

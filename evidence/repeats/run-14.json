@@ -1,0 +1,386 @@
+{
+  "schema": 1,
+  "recorded_at": "2026-12-17T01:54:58.828855Z",
+  "as_of": "2026-12-16T12:10:00Z",
+  "input": "synthetic",
+  "engine": "Apache Kafka",
+  "brokers": 3,
+  "partitions": 1,
+  "replication_factor": 3,
+  "go": "go1.26.0",
+  "platform": "darwin/arm64",
+  "franz_go": "v1.22.4",
+  "verified": true,
+  "deliveries": 9,
+  "unique_messages": 8,
+  "duplicates": 1,
+  "missing": 0,
+  "mismatches": 0,
+  "expected": [
+    "B",
+    "G"
+  ],
+  "baseline": [
+    "B",
+    "G"
+  ],
+  "resumed": [
+    "B",
+    "G"
+  ],
+  "legacy": [
+    "B",
+    "E",
+    "G",
+    "U"
+  ],
+  "rebuilt": [
+    "B",
+    "G"
+  ],
+  "legacy_extras": [
+    "E",
+    "U"
+  ],
+  "recovery": {
+    "committed_offset": 3,
+    "resumed_offset": 3,
+    "target_offset": 8,
+    "backlog": 5,
+    "catch_up_ms": 50.126,
+    "offline_ms": 1639.137,
+    "stopped_ms": 1119.431,
+    "restarted_ms": 2758.568,
+    "caught_up_ms": 2808.694,
+    "checkpoint_sha256": "9b8a2f9957316d0b009ccabb1e0f79823f236b9207ad761139ce68ecf119aa62"
+  },
+  "events": [
+    {
+      "seq": 1,
+      "id": "A",
+      "type": "Alert",
+      "references": [],
+      "sent": "2026-12-16T12:00:00Z",
+      "expires": "2026-12-16T16:00:00Z",
+      "partition": 0,
+      "offset": 0,
+      "active": [
+        "A"
+      ],
+      "legacy_active": [
+        "A"
+      ],
+      "rebuilt_active": [
+        "A"
+      ],
+      "offline": false,
+      "outcome": "activated",
+      "produced_ms": 466.667,
+      "consumed_ms": 471.801,
+      "baseline_ms": 467.022,
+      "sha256": "785ed6fb0804e68f167105046206bd1cea7ee6e0b0713a8be1ea9f50cda93eb2"
+    },
+    {
+      "seq": 2,
+      "id": "B",
+      "type": "Alert",
+      "references": [],
+      "sent": "2026-12-16T12:01:00Z",
+      "expires": "2026-12-16T16:00:00Z",
+      "partition": 0,
+      "offset": 1,
+      "active": [
+        "A",
+        "B"
+      ],
+      "legacy_active": [
+        "A",
+        "B"
+      ],
+      "rebuilt_active": [
+        "A",
+        "B"
+      ],
+      "offline": false,
+      "outcome": "activated",
+      "produced_ms": 784.338,
+      "consumed_ms": 789.848,
+      "baseline_ms": 784.495,
+      "sha256": "cd71cf22f7defa730b918f2ed7de72f9344fd51774ee06217cec8f9e71e84602"
+    },
+    {
+      "seq": 3,
+      "id": "U",
+      "type": "Update",
+      "references": [
+        "A"
+      ],
+      "sent": "2026-12-16T12:02:00Z",
+      "expires": "2026-12-16T16:00:00Z",
+      "partition": 0,
+      "offset": 2,
+      "active": [
+        "B",
+        "U"
+      ],
+      "legacy_active": [
+        "B",
+        "U"
+      ],
+      "rebuilt_active": [
+        "B",
+        "U"
+      ],
+      "offline": false,
+      "outcome": "updated",
+      "produced_ms": 1102.403,
+      "consumed_ms": 1106.545,
+      "baseline_ms": 1102.513,
+      "sha256": "844400fa331109fc8ab096604f0c7faabfe16ffbb24db3567aec1d74cf652b23"
+    },
+    {
+      "seq": 4,
+      "id": "C",
+      "type": "Cancel",
+      "references": [
+        "A",
+        "U"
+      ],
+      "sent": "2026-12-16T12:04:00Z",
+      "expires": null,
+      "partition": 0,
+      "offset": 3,
+      "active": [
+        "B"
+      ],
+      "legacy_active": [
+        "B",
+        "U"
+      ],
+      "rebuilt_active": [
+        "B"
+      ],
+      "offline": true,
+      "outcome": "cancelled",
+      "produced_ms": 1460.832,
+      "consumed_ms": 2799.006,
+      "baseline_ms": 1460.892,
+      "sha256": "317cd0dbd5e1c9d8c05b25f83c551020fcecfda8c370dfcb5616cf1cf6e232f0"
+    },
+    {
+      "seq": 5,
+      "id": "D",
+      "type": "Cancel",
+      "references": [
+        "E"
+      ],
+      "sent": "2026-12-16T12:05:00Z",
+      "expires": null,
+      "partition": 0,
+      "offset": 4,
+      "active": [
+        "B"
+      ],
+      "legacy_active": [
+        "B",
+        "U"
+      ],
+      "rebuilt_active": [
+        "B"
+      ],
+      "offline": true,
+      "outcome": "cancelled",
+      "produced_ms": 1778.158,
+      "consumed_ms": 2801.48,
+      "baseline_ms": 1778.265,
+      "sha256": "357eb44a8a06aa9c6952825998d4a90187a320c2a584ba008a3ab8a7a8c09076"
+    },
+    {
+      "seq": 6,
+      "id": "E",
+      "type": "Alert",
+      "references": [],
+      "sent": "2026-12-16T12:03:00Z",
+      "expires": "2026-12-16T16:00:00Z",
+      "partition": 0,
+      "offset": 5,
+      "active": [
+        "B"
+      ],
+      "legacy_active": [
+        "B",
+        "E",
+        "U"
+      ],
+      "rebuilt_active": [
+        "B"
+      ],
+      "offline": true,
+      "outcome": "suppressed",
+      "produced_ms": 2100.603,
+      "consumed_ms": 2803.251,
+      "baseline_ms": 2100.74,
+      "sha256": "7c0d306ae51999e2efacd756ef78abc579785cd46367a3e66b5ced5bbf5d75e0"
+    },
+    {
+      "seq": 7,
+      "id": "U",
+      "type": "Update",
+      "references": [
+        "A"
+      ],
+      "sent": "2026-12-16T12:02:00Z",
+      "expires": "2026-12-16T16:00:00Z",
+      "partition": 0,
+      "offset": 6,
+      "active": [
+        "B"
+      ],
+      "legacy_active": [
+        "B",
+        "E",
+        "U"
+      ],
+      "rebuilt_active": [
+        "B"
+      ],
+      "offline": true,
+      "outcome": "duplicate",
+      "produced_ms": 2425.48,
+      "consumed_ms": 2804.988,
+      "baseline_ms": 2425.586,
+      "sha256": "844400fa331109fc8ab096604f0c7faabfe16ffbb24db3567aec1d74cf652b23"
+    },
+    {
+      "seq": 8,
+      "id": "F",
+      "type": "Alert",
+      "references": [],
+      "sent": "2026-12-16T12:06:00Z",
+      "expires": "2026-12-16T12:10:00Z",
+      "partition": 0,
+      "offset": 7,
+      "active": [
+        "B"
+      ],
+      "legacy_active": [
+        "B",
+        "E",
+        "U"
+      ],
+      "rebuilt_active": [
+        "B"
+      ],
+      "offline": true,
+      "outcome": "expired",
+      "produced_ms": 2740.19,
+      "consumed_ms": 2806.49,
+      "baseline_ms": 2742.374,
+      "sha256": "8a38d6deeaa5fb0db8a880a0e5e8beb82998b7fd83f165725041dabd32f698ed"
+    },
+    {
+      "seq": 9,
+      "id": "G",
+      "type": "Alert",
+      "references": [],
+      "sent": "2026-12-16T12:07:00Z",
+      "expires": "2026-12-16T16:00:00Z",
+      "partition": 0,
+      "offset": 8,
+      "active": [
+        "B",
+        "G"
+      ],
+      "legacy_active": [
+        "B",
+        "E",
+        "G",
+        "U"
+      ],
+      "rebuilt_active": [
+        "B",
+        "G"
+      ],
+      "offline": false,
+      "outcome": "activated",
+      "produced_ms": 3122.561,
+      "consumed_ms": 3129.898,
+      "baseline_ms": 3123.007,
+      "sha256": "d78bb50e124ebb2b844742bb4323b731125e56eab359bcf75840b9937cc247e3"
+    }
+  ],
+  "read_offsets": {
+    "baseline": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "legacy": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "rebuilt": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "resumed": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ]
+  },
+  "configured_gap_ms": 300,
+  "unstable_offset_retries": 0,
+  "end_offsets": {
+    "baseline": 9,
+    "legacy": 9,
+    "rebuilt": 9,
+    "resumed": 9
+  },
+  "transactions": {
+    "before_abort_offset": 5,
+    "after_abort_offset": 5,
+    "reprocessed_offset": 5,
+    "final_offset": 9,
+    "aborted_output_offset": 2,
+    "read_committed_offsets": [
+      0,
+      4
+    ],
+    "read_uncommitted_offsets": [
+      0,
+      2,
+      4
+    ],
+    "restored_active": [
+      "B",
+      "G"
+    ]
+  }
+}
