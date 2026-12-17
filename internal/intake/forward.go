@@ -7,7 +7,9 @@ import (
 
 	"datamart-relay/internal/live"
 
+	"fmt"
 	amqp "github.com/rabbitmq/amqp091-go"
+	"github.com/twmb/franz-go/pkg/kerr"
 	"github.com/twmb/franz-go/pkg/kgo"
 )
 
@@ -108,6 +110,12 @@ func forward(ctx context.Context, deliveries <-chan amqp.Delivery, producer asyn
 		case c := <-done:
 			pending--
 			if c.err != nil {
+				var broker *kerr.Error
+				if errors.As(c.err, &broker) {
+					m.Set("produce_error", fmt.Sprintf("Kafka %d %s", broker.Code, broker.Message))
+				} else {
+					m.Set("produce_error", fmt.Sprintf("%T", c.err))
+				}
 				drain(errProduce)
 				continue
 			}
