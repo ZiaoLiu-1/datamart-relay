@@ -195,3 +195,28 @@ func TestReconnectLogsNoTransportData(t *testing.T) {
 		}
 	}
 }
+
+func TestNestedSWOBStationIsNoticeOnly(t *testing.T) {
+	// Synthetic 8/6/12/7/8/7/8/5/42 path from the sanitized rejection shape.
+	const body = "20261217014955.382 https://dd1.weather.gc.ca/ 20261217/WXO-DD/observations/swob-ml/partners/NETWORK/20261217/TEST1/2026-12-17-0149-TEST1-AUTO-minute-swob.xml"
+	const route = "v02.post.20261217.WXO-DD.observations.swob-ml.partners.NETWORK.20261217.TEST1"
+	if len(body) != 157 || noticeShape([]byte(body)) != "lengths=8/6/12/7/8/7/8/5/42 suffix=.xml" {
+		t.Fatalf("fixture size=%d %s", len(body), noticeShape([]byte(body)))
+	}
+	for _, prefix := range []string{"partners/NETWORK", "NETWORK", "20261217/NETWORK", "partners/NET-7/region_1"} {
+		d := amqp.Delivery{Body: []byte(strings.Replace(body, "partners/NETWORK", prefix, 1)), RoutingKey: strings.Replace(route, "partners.NETWORK", strings.ReplaceAll(prefix, "/", "."), 1)}
+		r, _, err := noticeRecord(d, time.Now(), newWindow(2))
+		if err != nil || r.Topic != live.Obs || string(r.Key) != "TEST1" || string(r.Value) != string(d.Body) {
+			t.Fatalf("record=%+v err=%v", r, err)
+		}
+		if _, err := alertNotice(r); err == nil {
+			t.Fatal("observation routed to fetcher")
+		}
+	}
+	for _, invalid := range []string{"..", "partners//Network", "partners/%2e%2e", "a/b/c/d", "partners/x?y"} {
+		d := amqp.Delivery{Body: []byte(strings.Replace(body, "partners/NETWORK", invalid, 1)), RoutingKey: route}
+		if _, _, err := noticeRecord(d, time.Now(), newWindow(2)); err == nil {
+			t.Fatalf("accepted invalid provider path %q", invalid)
+		}
+	}
+}

@@ -17,7 +17,10 @@ import (
 )
 
 var (
-	swobPath   = regexp.MustCompile(`^/[0-9]{8}/WXO-DD/observations/swob-ml/[0-9]{8}/([a-zA-Z0-9_-]{1,32})/[a-zA-Z0-9_.-]{1,240}\.xml$`)
+	// SWOB may insert provider directories before the observation date,
+	// e.g. partners/<network>/<date>/<station>/<file>.xml. Keep the
+	// station in the final directory. These notices are never downloaded.
+	swobPath   = regexp.MustCompile(`^/[0-9]{8}/WXO-DD/observations/swob-ml/(?:[a-zA-Z0-9_-]{1,64}/){0,3}[0-9]{8}/([a-zA-Z0-9_-]{1,32})/[a-zA-Z0-9_.-]{1,240}\.xml$`)
 	office     = regexp.MustCompile(`^T_[A-Z0-9]{6}_C_([A-Z0-9]{4})_`)
 	errInvalid = errors.New("invalid or out-of-scope V02 announcement")
 )
