@@ -1,6 +1,6 @@
 # Datamart Relay operating notes
 
-The public entry point is [Datamart Relay](https://ziaoliu.io/pages/datamart-relay/). The static files share a path with a read-only API. The private repository carries no credentials, source warning bodies or SSH addresses. Keep credentials on the host. The [decision record](../DECISIONS.md) explains the first failed recovery drill and its fix.
+The public entry point is [Datamart Relay](https://ziaoliu.io/pages/datamart-relay/). The static files share a path with a read-only API. The repository carries no credentials, source warning bodies or SSH addresses. Keep credentials on the host. The [decision record](../DECISIONS.md) explains the first failed recovery drill and its fix.
 
 ## Endpoints
 
@@ -29,20 +29,36 @@ The curl example stops at its time limit. The resume check uses two public curl 
 
 ## Kafka scope
 
-Only the already configured Basic cluster named `datamart-relay` is in scope. The client uses SASL/PLAIN over TLS with the default idempotent producer and acknowledgements from all in-sync replicas. The [topic settings](../evidence/live/topic-settings.json), [scoped ACLs](../evidence/live/acls.json) and [redacted key listing](../evidence/live/key-scope.json) were read back via the authenticated CLI.
+Only the already configured Basic cluster named `datamart-relay` is in scope. The client uses SASL/PLAIN over TLS with the default idempotent producer and acknowledgements from all in-sync replicas. The original [topic settings](../evidence/live/topic-settings.json), [scoped ACLs](../evidence/live/acls.json) and [redacted key listing](../evidence/live/key-scope.json) document the first deployment. The second deployment adds only the quarantine topic and seven literal permissions.
 
 | Topic | Partitions | Key | Retention |
 |---|---:|---|---|
 | dd.notify.alerts | 3 | CAP issuing office | 30 days |
 | dd.notify.obs | 6 | SWOB station | 7 days |
+| dd.notify.quarantine | 1 | Failure category | 30 days |
 | alerts.cap | 3 | CAP identifier | 90 days |
 | alerts.active | 3 | CAP identifier and internal suppression keys | Compacted |
 
-A single service account has exact READ, WRITE and DESCRIBE access on the four topics. READ and DESCRIBE apply to `relay-fetcher-v1` and `relay-materializer-v1`. WRITE and DESCRIBE apply to `relay-materializer-txn-v1`. There are no wildcard or cluster-scope ACLs. All four processes share this key. A split by service would require more keys than the chosen one-key design. The web process directly assigns partitions, leaving consumer group positions untouched. The separate local share-group lab is disabled here.
+A single service account has exact READ, WRITE and DESCRIBE access on the five topics. READ and DESCRIBE apply to `relay-fetcher-v1`, `relay-materializer-v1` and `relay-requeue-v1`. WRITE and DESCRIBE apply to `relay-materializer-txn-v1` and `relay-requeue-txn-v1`. There are no wildcard or cluster-scope ACLs. All four processes share this key. A split by service would require more keys than the chosen one-key design. The web process directly assigns partitions, leaving consumer group positions untouched. The separate local share-group lab is disabled here.
+
+## Queues and manual recovery
+
+One connection carries separate alert and observation channels. Their prefetch and maximum unconfirmed writes are 16 and 128 respectively. Each has its own Kafka client. During migration the bridge temporarily consumes the old queue on the same connection. It removes each old binding after a confirmed write from the corresponding new queue, drains the old queue and conditionally deletes it. A passive check cannot recreate that queue.
+
+Inspect `bridge.queues` for the two accepted idle expiries, counts, last successful writes and ready depths at declaration. The broker may apply a stricter internal policy. `bridge.deployment` reports counters since the first start of the deployed commit, including restarts. A duplicate flag requires a previous confirmed identity in the process window. Two concurrently pending copies can both be unflagged.
+
+The command below uses the existing deployment secret. It never opens an AMQP connection. The first invocation reads only. The second publishes recoverable notices and appends failures back to quarantine, advancing the group in the same Kafka transaction. Run it manually after a parser change. Avoid parallel invocations with the same transactional ID.
+
+```sh
+docker compose run --rm --no-deps bridge requeue --dry-run
+docker compose run --rm --no-deps bridge requeue
+```
+
+A run stops at the stable end observed at startup. A successful conversion keeps the publication time and adds `requeued_from`. Another failure increments `attempts`. Requeued traffic is excluded from latency samples, including mixed materializer commits. Downstream consumers read committed data. Kafka retention and consumer group offset expiry still bound recovery.
 
 ## Deployment boundary
 
-The Mac is the authorized source checkout for this project. Use a clean, tested revision to build a static Linux ARM64 executable. The private host directory contains the binary, [compose.yaml](../deploy/compose.yaml), a mode-0600 `.env` and the owner-only `data/` directory. The environment file has KAFKA_BOOTSTRAP, KAFKA_KEY, KAFKA_SECRET, KAFKA_CLUSTER and KAFKA_REGION. No copy is needed in the source checkout. Never redirect a raw key listing into evidence. Preserve the existing ownership and Docker user IDs.
+Use a clean, tested revision to build a static Linux ARM64 executable. The private host directory contains the binary, [compose.yaml](../deploy/compose.yaml), a mode-0600 `.env` and the owner-only `data/` directory. The environment file has KAFKA_BOOTSTRAP, KAFKA_KEY, KAFKA_SECRET, KAFKA_CLUSTER and KAFKA_REGION. No copy is needed in the source checkout. Never redirect a raw key listing into evidence. Preserve the existing ownership and Docker user IDs.
 
 ```sh
 go mod verify
@@ -65,7 +81,7 @@ timedatectl show -p NTPSynchronized
 curl -fsS http://127.0.0.1:18797/api/status | jq 'del(.recent)'
 ```
 
-To roll back, atomically restore the previous known-good binary and matching Compose definition and recreate only these four services. Preserve `data/`, the original secret file, topics, group offsets and queue. Use the private publisher backup for the static site. No other stack should be restarted.
+To roll back, atomically restore the previous known-good binary and matching Compose definition and recreate only these four services. Preserve `data/`, the original secret file, topics, group offsets and both durable queues. After migration use a split-queue build for rollback. Use the private publisher backup for the static site. No other stack should be restarted.
 
 ## Rechecking a release
 
