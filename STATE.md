@@ -1,16 +1,22 @@
 # Datamart Relay release record
 
-## Live service · 2026-12-16 Toronto
+## Split intake · 2026-12-17 UTC
+
+The [monitor](https://ziaoliu.io/pages/datamart-relay/) reports backend build `282c312cd2cb`. Its four containers share one existing Basic cluster, with five topics and 16 partitions. A single AMQPS connection carries separate alert and observation consumers. A manual Kafka requeue command handles quarantined input. [Operations](docs/live.md) describes the bounded replay and counter semantics.
+
+The local test suite covers a saturated observation queue, delayed acknowledgements and a killed requeue process. Live tests use real traffic only. The [recovery measurements](evidence/recovery.json) distinguish broker ready depth from source publication times and counters. Public repository and page updates can follow a backend commit without restarting the four services.
+
+## First live service · 2026-12-16 Toronto
 
 The [public project](https://ziaoliu.io/pages/datamart-relay/) runs a continuous single-host Go relay using an existing Confluent Cloud Basic cluster. [Eleven acceptance checks](docs/acceptance.md), [operations](docs/live.md), [decisions](DECISIONS.md) and [the new tests](evidence/live/tests.md) document the release. Its private local Git history starts at the recording. No application, résumé or public repository was changed.
 
-The final four-service build `97bf92e8492a` started before the 02:58:19–03:28:29 UTC observation on December 17. Across 182 samples the four processes were healthy, the clock was synchronized and the bridge had one established AMQPS connection. The independent read-committed count, Kafka receipts and API journal agreed on all 14,892 notification positions between the two frozen offset vectors. The 120-second outage drill and 60-second SSE disconnect occurred before that window. The first outage exposed a timestamp timeout defect. Its fix and the limits of the repeat are in [the decision record](DECISIONS.md).
+The original four-service build `97bf92e8492a` started before the 02:58:19–03:28:29 UTC observation on December 17. Across 182 samples the four processes were healthy, the clock was synchronized and the bridge had one established AMQPS connection. The independent read-committed count, Kafka receipts and API journal agreed on all 14,892 notification positions between the two frozen offset vectors. The 120-second outage drill and 60-second SSE disconnect occurred before that window. The first outage exposed a timestamp timeout defect. Its fix and the limits of the repeat are in [the decision record](DECISIONS.md).
 
 The active alert view starts at first intake. Sampling cannot establish all-source completeness. This is an independent learning project with AI-assisted implementation. Reproduce and explain the work before attributing personal contributions to an application. The Mac is the authorized engineering checkout for this project, with the ARM64 server as the deployment target. Cloud fees accrue according to usage and the actual billing agreement. Recheck the billing page after settlement.
 
 ## Original static release · historical record
 
-2026-12-16 Toronto (2026-12-17 UTC). The user authorized Mac implementation and testing for this project while Desktop was offline. The Mac project is the single engineering copy for this exception. Only the static site and seven sanitized JSON receipts were published to [the project page](https://ziaoliu.io/pages/datamart-relay/). No portfolio-home, cloud, security or shared reverse-proxy configuration changes were required.
+2026-12-16 Toronto (2026-12-17 UTC). The first release used one local development checkout. Only the static site and seven sanitized JSON receipts were published to [the project page](https://ziaoliu.io/pages/datamart-relay/). No portfolio-home, cloud, security or shared reverse-proxy configuration changes were required.
 
 ### Verified in the original recording
 
@@ -19,7 +25,7 @@ The active alert view starts at first intake. Sampling cannot establish all-sour
 - Killing the current partition leader in the isolated Compose lab produced a 13.779398 second acknowledgement gap including command overhead. All 4,096 ordered payloads matched after recovery. See the [receipt](site/failover.json). This run preceded a narrow follow-up to check for a local Docker socket and request cleanup on interruption. The follow-up compiled and passed vet. The destructive test was not repeated for those guards.
 - A [39,697-byte public CAP document](site/cap.json) and [138-byte surface observation notice](site/source.json) each passed independent offset and checksum verification. Public capture was stopped. The original payloads were kept in the private local Kafka data volumes with finite retention. They are absent from the published site and portable source archive.
 - [17 top-level Go tests](evidence/checks.txt) passed under the race detector with the Kafka integration enabled. Local module verification, vet, gofmt, JavaScript syntax checks and a Linux ARM64 cross-build passed. The CI definition is provided for future use. No hosted CI run or hosted Kafka deployment is claimed.
-- The static publisher preview and deployment succeeded. All 16 files matched the [SHA-256 manifest](evidence/site.sha256) over HTTPS. Desktop and narrow Chrome checks exercised stopping, resuming, stepping through five waiting messages, the final B and G state, the faulty comparison and the record ledger. The final page was checked at 1,960 and 391 CSS pixels. A small viewport emulates layout and does not validate a physical phone.
+- The static publisher preview and deployment succeeded. All 16 files matched the [SHA-256 manifest](evidence/site.sha256) over HTTPS. Wide and narrow Chrome checks exercised stopping, resuming, stepping through five waiting messages, the final B and G state, the faulty comparison and the record ledger. The final page was checked at 1,960 and 391 CSS pixels. A small viewport emulates layout and does not validate a physical phone.
 - The local HTTP recording API was exercised on loopback. Its automated tests check all reconnect positions, malformed and stale cursors, an altered state, and a completed stream. The site itself requires no running API. The three brokers, test queue and local server were stopped after verification.
 
 ### Where to resume the original recording

@@ -1,0 +1,323 @@
+{
+  "backend": {
+    "cluster": "BASIC",
+    "commit": "282c312cd2cb",
+    "franz_go": "v1.22.4",
+    "go": "go1.26.0",
+    "region": "ca-central-1"
+  },
+  "source": "Environment and Climate Change Canada",
+  "documentation": "https://eccc-msc.github.io/open-data/msc-datamart/amqp_en/",
+  "origin": "Live traffic only. UTC. No independent count of all source publications.",
+  "migration": {
+    "legacy_declared_at": "2026-12-17T05:44:00.020837715Z",
+    "obs_declared_at": "2026-12-17T05:44:00.105594422Z",
+    "alerts_declared_at": "2026-12-17T05:44:00.105535261Z",
+    "legacy_obs_unbound_at": "2026-12-17T05:44:00.561555797Z",
+    "legacy_alerts_unbound_at": "2026-12-17T06:16:50.556556997Z",
+    "legacy_drained_at": "2026-12-17T06:16:50.595408592Z",
+    "legacy_deleted_at": "2026-12-17T06:16:50.618219586Z",
+    "legacy_retired": 1,
+    "legacy_remaining": 0,
+    "matched_by": "relPath + sum + pubTime across legacy and new queues, minimum multiplicity per identity",
+    "duplicates": {
+      "dd.notify.alerts": {
+        "duplicate_identities": 1,
+        "duplicate_records": 1
+      },
+      "dd.notify.obs": {
+        "duplicate_identities": 5,
+        "duplicate_records": 5
+      }
+    }
+  },
+  "restore": {
+    "version": {
+      "cluster": "BASIC",
+      "commit": "282c312cd2cb",
+      "franz_go": "v1.22.4",
+      "go": "go1.26.0",
+      "region": "ca-central-1"
+    },
+    "before": {
+      "at": "2026-12-17T05:48:39.262448Z",
+      "rows": 4,
+      "sha256": "0518e269b8978c8e98ec4dfd43cff2bb0b82a36a98325205ff84fabdf2dbf4f0"
+    },
+    "after": {
+      "at": "2026-12-17T05:48:45.067504Z",
+      "rows": 4,
+      "sha256": "0518e269b8978c8e98ec4dfd43cff2bb0b82a36a98325205ff84fabdf2dbf4f0"
+    },
+    "restart": [
+      4,
+      5
+    ],
+    "restored": 4,
+    "source": "alerts.active",
+    "restore_sha256": "0518e269b8978c8e98ec4dfd43cff2bb0b82a36a98325205ff84fabdf2dbf4f0",
+    "success": true
+  },
+  "windows": [
+    {
+      "stopped_at": "2026-12-17T05:49:00.934282Z",
+      "restart_request": "2026-12-17T05:51:00.950075Z",
+      "seconds": 120.01579284667969,
+      "healthy_at": "2026-12-17T05:51:37.258225117Z",
+      "first_recovered_obs": "2026-12-17T05:49:01.361Z",
+      "deltas": {
+        "received": 1466,
+        "forwarded": 1466,
+        "quarantined": 0,
+        "oversized": 0,
+        "duplicates": 0,
+        "redelivered": 0,
+        "alerts_forwarded": 0,
+        "obs_forwarded": 1466,
+        "legacy_forwarded": 0
+      },
+      "queues": {
+        "alerts": {
+          "queue_name": "q_anonymous.datamart-relay.alerts.ziaoliu",
+          "queue_expires_ms": 86400000,
+          "declared_at": "2026-12-17T05:51:01.375636716Z",
+          "backlog_at_declare": 0,
+          "prefetch": 16,
+          "in_flight_limit": 16
+        },
+        "obs": {
+          "queue_name": "q_anonymous.datamart-relay.obs.ziaoliu",
+          "queue_expires_ms": 86400000,
+          "declared_at": "2026-12-17T05:51:01.375624596Z",
+          "backlog_at_declare": 1101,
+          "prefetch": 128,
+          "in_flight_limit": 128
+        }
+      },
+      "committed_by_pubTime": {
+        "dd.notify.obs": {
+          "records": 1110,
+          "duplicate_identities": 0,
+          "duplicate_records": 0
+        },
+        "dd.notify.alerts": {
+          "records": 0,
+          "duplicate_identities": 0,
+          "duplicate_records": 0
+        }
+      },
+      "count_method": "Broker ready depth at declaration vs committed records with pubTime in [stopped_at, restart_request). Delta counters include new traffic until healthy_at."
+    },
+    {
+      "stopped_at": "2026-12-17T05:51:48.653359Z",
+      "restart_request": "2026-12-17T06:16:48.658079Z",
+      "seconds": 1500.0047199726105,
+      "healthy_at": "2026-12-17T06:17:24.976333759Z",
+      "first_recovered_obs": "2026-12-17T05:51:49.171Z",
+      "deltas": {
+        "received": 12630,
+        "forwarded": 12629,
+        "quarantined": 0,
+        "oversized": 0,
+        "duplicates": 0,
+        "redelivered": 0,
+        "alerts_forwarded": 1,
+        "obs_forwarded": 12627,
+        "legacy_forwarded": 1
+      },
+      "queues": {
+        "alerts": {
+          "queue_name": "q_anonymous.datamart-relay.alerts.ziaoliu",
+          "queue_expires_ms": 86400000,
+          "declared_at": "2026-12-17T06:16:49.086631115Z",
+          "backlog_at_declare": 1,
+          "prefetch": 16,
+          "in_flight_limit": 16
+        },
+        "obs": {
+          "queue_name": "q_anonymous.datamart-relay.obs.ziaoliu",
+          "queue_expires_ms": 86400000,
+          "declared_at": "2026-12-17T06:16:49.085979552Z",
+          "backlog_at_declare": 12344,
+          "prefetch": 128,
+          "in_flight_limit": 128
+        }
+      },
+      "committed_by_pubTime": {
+        "dd.notify.obs": {
+          "records": 12359,
+          "duplicate_identities": 0,
+          "duplicate_records": 0
+        },
+        "dd.notify.alerts": {
+          "records": 2,
+          "duplicate_identities": 1,
+          "duplicate_records": 1
+        }
+      },
+      "count_method": "Broker ready depth at declaration vs committed records with pubTime in [stopped_at, restart_request). Delta counters include new traffic until healthy_at.",
+      "previous_hour_obs": 27898,
+      "previous_hour_rate": 7.749444444444444,
+      "estimated_obs": 11624,
+      "documented_queue_limit": 10000,
+      "estimated_minutes_at_documented_limit": 21.5069180586422,
+      "distinct_alerts": 1,
+      "observations_lost": null
+    }
+  ],
+  "quarantine_dry_run": {
+    "dry_run": true,
+    "start": 0,
+    "end": 0,
+    "processed": 0,
+    "obs": 0,
+    "alerts": 0,
+    "retried": 0,
+    "controls": 0,
+    "transactions": 0
+  },
+  "replay": {
+    "url": "https://ziaoliu.io/pages/datamart-relay/api/replay?from=2026-12-17T06%3A08%3A16.814179%2B00%3A00",
+    "version": {
+      "cluster": "BASIC",
+      "commit": "282c312cd2cb",
+      "franz_go": "v1.22.4",
+      "go": "go1.26.0",
+      "region": "ca-central-1"
+    },
+    "seconds": 10.908611749997362,
+    "count": 200,
+    "limit": 200,
+    "reached_limit": true,
+    "intervals_per_second": 18.24246792906972,
+    "partition_count": 6,
+    "per_partition": {
+      "dd.notify.obs-4": {
+        "first": 15547,
+        "last": 15574,
+        "n": 27
+      },
+      "dd.notify.obs-2": {
+        "first": 15253,
+        "last": 15286,
+        "n": 34
+      },
+      "dd.notify.obs-0": {
+        "first": 16857,
+        "last": 16892,
+        "n": 36
+      },
+      "dd.notify.obs-5": {
+        "first": 15050,
+        "last": 15080,
+        "n": 31
+      },
+      "dd.notify.obs-3": {
+        "first": 15694,
+        "last": 15720,
+        "n": 27
+      },
+      "dd.notify.obs-1": {
+        "first": 18195,
+        "last": 18240,
+        "n": 45
+      }
+    },
+    "offsets_strict": true,
+    "within_partition_inversions": 340,
+    "visible_head_violations": 0,
+    "inversions": 1913,
+    "adjacent_inversions": 60,
+    "publication_min": "2026-12-17T06:08:17.044Z",
+    "publication_max": "2026-12-17T06:08:30.259Z",
+    "publication_span_seconds": 13.215,
+    "first": "dd.notify.obs-4:15547",
+    "last": "dd.notify.obs-1:18240",
+    "observed_from": "2026-12-17T06:18:16.814179549Z",
+    "observed_to": "2026-12-17T06:18:29.014027585Z",
+    "downloads_before": 8,
+    "downloads_after": 8
+  },
+  "resume": {
+    "disconnected": "2026-12-17T06:17:16.007332+00:00",
+    "reconnected": "2026-12-17T06:18:16.017541+00:00",
+    "seconds": 60.008968374924734,
+    "cursor": "dd.notify.obs-2:15873",
+    "expected": 395,
+    "received": 395,
+    "first": "dd.notify.obs-0:17555",
+    "last": "dd.notify.obs-2:15941",
+    "duplicates": 0,
+    "gaps": 0,
+    "same_order": true,
+    "heartbeats": [
+      "2026-12-17T06:17:29.006799+00:00",
+      "2026-12-17T06:17:44.006830+00:00",
+      "2026-12-17T06:17:59.005403+00:00",
+      "2026-12-17T06:18:14.008392+00:00"
+    ]
+  },
+  "basic": {
+    "topic_partitions": {
+      "alerts.active": 3,
+      "alerts.cap": 3,
+      "dd.notify.alerts": 3,
+      "dd.notify.obs": 6,
+      "dd.notify.quarantine": 1
+    },
+    "quarantine_retention_ms": 2592000000,
+    "literal_acls": 25,
+    "keys": 1,
+    "acl_delta": [
+      {
+        "permission": "ALLOW",
+        "operation": "DESCRIBE",
+        "resource_type": "GROUP",
+        "resource_name": "relay-requeue-v1",
+        "pattern_type": "LITERAL"
+      },
+      {
+        "permission": "ALLOW",
+        "operation": "DESCRIBE",
+        "resource_type": "TOPIC",
+        "resource_name": "dd.notify.quarantine",
+        "pattern_type": "LITERAL"
+      },
+      {
+        "permission": "ALLOW",
+        "operation": "DESCRIBE",
+        "resource_type": "TRANSACTIONAL_ID",
+        "resource_name": "relay-requeue-txn-v1",
+        "pattern_type": "LITERAL"
+      },
+      {
+        "permission": "ALLOW",
+        "operation": "READ",
+        "resource_type": "GROUP",
+        "resource_name": "relay-requeue-v1",
+        "pattern_type": "LITERAL"
+      },
+      {
+        "permission": "ALLOW",
+        "operation": "READ",
+        "resource_type": "TOPIC",
+        "resource_name": "dd.notify.quarantine",
+        "pattern_type": "LITERAL"
+      },
+      {
+        "permission": "ALLOW",
+        "operation": "WRITE",
+        "resource_type": "TOPIC",
+        "resource_name": "dd.notify.quarantine",
+        "pattern_type": "LITERAL"
+      },
+      {
+        "permission": "ALLOW",
+        "operation": "WRITE",
+        "resource_type": "TRANSACTIONAL_ID",
+        "resource_name": "relay-requeue-txn-v1",
+        "pattern_type": "LITERAL"
+      }
+    ]
+  }
+}

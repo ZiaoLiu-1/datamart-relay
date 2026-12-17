@@ -2,37 +2,76 @@
 
 A learning project on Confluent Cloud and Apache Kafka — by Ziao Liu
 
-[Live monitor](https://ziaoliu.io/pages/datamart-relay/) · [Status](https://ziaoliu.io/pages/datamart-relay/api/status) · [Release checks](docs/acceptance.md) · [Design decisions](DECISIONS.md) · [Operations](docs/live.md)
+I wanted to replay a weather notification after I had already acknowledged it. I built a Go relay that stores Canadian weather file notices in Kafka. The live monitor lets me follow a notice from the source to my browser, replay a recent window and check how the relay recovers after a disconnect.
 
-I wanted to see what happens to a weather notification after a consumer has acknowledged it. The source queue can keep a backlog while a reader is away. Once a reader has acknowledged that backlog, I still want to replay a time window and check a change to my code. The relay stores those notifications in Kafka. You can try a bounded replay from the last ten minutes on the same page as the live stream.
+**[Open the live monitor](https://ziaoliu.io/pages/datamart-relay/)** · [Read the current status](https://ziaoliu.io/pages/datamart-relay/api/status) · [Watch the recorded lab](https://ziaoliu.io/pages/datamart-relay/#lab)
 
-## Follow a live notice
+## Architecture
 
-```text
-MSC Datamart ── one AMQPS connection ── Go bridge
-                                         ├─ dd.notify.obs ──────────────────────┐
-                                         └─ dd.notify.alerts ──────────────────┤
-                                                │                              │
-                                        fetcher · HTTPS CAP only               │
-                                                │                              │
-                                         alerts.cap · original bytes           │
-                                                │                              │
-                                    transactional materializer                 │
-                                                │                              │
-                                         alerts.active ────────────────────────┤
-                                                                               ↓
-                                                               read-only API → browser
+```mermaid
+flowchart LR
+    S["MSC Datamart"] -->|One AMQPS connection| B["Go bridge"]
+    B -->|Alert queue| A["dd.notify.alerts"]
+    B -->|Observation queue| O["dd.notify.obs"]
+    B -->|Invalid notice up to 64 KiB| Q["dd.notify.quarantine"]
+    Q -->|Manual run| R["relay requeue"]
+    R --> A
+    R --> O
+    R -->|Still invalid| Q
+    A --> F["CAP fetcher"]
+    F -->|Verified CAP bytes| C["alerts.cap"]
+    C --> M["Materializer"]
+    M --> T["alerts.active"]
+    A --> P["Read-only API"]
+    O --> P
+    T --> P
+    P -->|SSE and JSON| W["Browser"]
 ```
 
-Select a stage in the diagram to inspect its measurements. The browser samples up to five events per second. The API retains the recent merged order for reconnects. A Kafka replay reads notification topics at a fixed boundary without advancing either consumer group. The active view lists public metadata and links to the official documents. It starts with alerts received since intake began. It cannot reconstruct older alerts from outside that history.
+## Run locally
 
-The live path uses Go, franz-go, a Basic Kafka cluster and four containers on one ARM64 host. Read the three short routines in order when tracing failures.
+Use Go 1.26, Docker Compose v2, Python 3 and a C compiler for Go's race detector. The local lab starts three Kafka brokers and one RabbitMQ broker on loopback. It needs no cloud account or weather feed. Leave the production bridge off on your machine.
 
-1. [Forward and acknowledge](internal/intake/forward.go) binds each Kafka result to its own AMQP delivery. The handoff can repeat.
-2. [Commit a batch](internal/material/transaction.go) writes active changes and advances input offsets together. HTTP and AMQP operations remain outside this transaction.
-3. [Resume the stream](internal/monitor/stream.go) maps a topic, partition and offset to a position in the API journal. [Historical replay](internal/monitor/replay.go) uses Kafka time lookup.
+```sh
+git clone https://github.com/ZiaoLiu-1/datamart-relay.git
+cd datamart-relay
+docker compose --profile boundary up -d --wait
+go vet ./...
+RELAY_TEST_BROKERS=127.0.0.1:19092 RELAY_TEST_AMQP=amqp://127.0.0.1:15673/ \
+  go test -race -count=1 -p 1 -v ./...
+docker compose --profile boundary stop
+python3 -m http.server 8010 --bind 127.0.0.1 --directory site
+```
 
-This is an independent learning project unaffiliated with ECCC, Confluent or IBM. Use [weather.gc.ca](https://weather.gc.ca/) for official warnings. Data Source: Environment and Climate Change Canada. [End-use licence](https://eccc-msc.github.io/open-data/licence/readme_en/). Apache Kafka is a trademark of the Apache Software Foundation. All trademarks belong to their respective owners. AI assisted with implementation, testing and the illustration.
+Open the [recorded lab](http://127.0.0.1:8010/#lab). The local static server has no live API. The lab works from checked-in data while the live panel shows its unavailable state. The tests create isolated topics and queues. One test deliberately kills its own child process between the Kafka write and transaction commit.
+
+## Known limits
+
+- **Before Kafka.** ECCC documents a [10,000-message limit per queue](https://eccc-msc.github.io/open-data/msc-datamart/amqp_en/). With 27,898 observations in the preceding hour (7.75/s), that is about 21.5 minutes for observations. The 25-minute stop on 17 December 2026 produced a broker ready count of **12,344**, above the published limit. Kafka contained 12,359 observations published during the stop, versus a rate estimate of 11,624. Ready depth and publication time measure different things. The source offers no independent total, so this run cannot establish a hard cutoff or how many notices were lost. The separate alert queue can last up to its accepted 24-hour idle expiry, subject to depth and broker policy. One distinct alert was recovered. [See the measured windows](evidence/recovery.json).
+- **After Kafka.** Replay requires retained input. A crash after a Kafka acknowledgement and before the corresponding AMQP acknowledgement can cause a repeat. A notification body larger than 64 KiB is dropped and counted. Other invalid notices enter quarantine for manual recovery.
+- **Ordering.** Replay freezes committed ends and compares the next publication time on every unfinished partition. A partition's offset order takes priority when its own timestamps go backwards. The API stops after 200 notices or 20 seconds, limits output to 20 per second and downloads no source files.
+- **Coverage.** The active view starts with the notices this relay received. It cannot discover a missing upstream alert. Clock skew affects source-to-bridge latency. The single-host measurements describe these runs only.
+
+## AI assistance
+
+I used AI to help design, implement, test and document the relay. The storm illustration was generated with AI. The live counters come from the running services. Synthetic inputs stay in the local lab.
+
+## Independence
+
+This personal learning project is unaffiliated with ECCC, Confluent and IBM. It is not an official warning service. For authoritative alerts, use [weather.gc.ca](https://weather.gc.ca/).
+
+## Data and licences
+
+Data Source: Environment and Climate Change Canada. The [MSC end-use licence](https://eccc-msc.github.io/open-data/licence/readme_en/) applies to the data. The relay retrieves only referenced CAP files and links to the originals. The [MIT licence](LICENSE) covers the code. Fraunces and DM Sans retain their bundled font licences.
+
+## Trace a notice
+
+[Operations](docs/live.md) · [Design decisions](DECISIONS.md) · [Original measurements](docs/acceptance.md) · [CI](https://github.com/ZiaoLiu-1/datamart-relay/actions/workflows/checks.yml)
+
+1. [Forward and acknowledge](internal/intake/forward.go) matches each Kafka result to its own AMQP delivery.
+2. [Recover a notice](internal/intake/requeue.go) commits output and input offsets in one Kafka transaction. A failed retry waits at the tail for the next manual run.
+3. [Commit a batch](internal/material/transaction.go) writes active changes and advances CAP input offsets together. HTTP and AMQP operations remain outside the transaction.
+4. [Resume the stream](internal/monitor/stream.go) returns to a specific position in the API journal. [Historical replay](internal/monitor/replay_merge.go) instead reads the Kafka log using a bounded heap merge.
 
 ## Lab · recorded on a local cluster
 
@@ -109,7 +148,7 @@ The repeat command requires an unused output directory. Each run uses fresh topi
 
 **Optional fault injection** stops one broker in this dedicated Compose project. Finish other experiments first. Run `go run ./cmd/failover -stop-local-leader > .local/failover.json` from this directory. The command restarts the broker and waits for all three replicas. If the command itself is interrupted, run `docker compose up -d`. The measured 13.779 s between acknowledgements includes Docker invocation and client retries.
 
-**Historical one-shot intake** is described in [source notes](docs/source.md). Keep it off while the live bridge is connected. No experiment injects faults into the public service. To stop the local containers while keeping their data, run `docker compose --profile boundary stop`.
+**Historical one-shot intake** is described in [source notes](docs/source.md). Keep it off while the live bridge is connected. The lab commands do not target the public service. To stop the local containers while keeping their data, run `docker compose --profile boundary stop`.
 
 ## Inspect the recorded run offline
 
@@ -125,9 +164,3 @@ curl -NsS http://127.0.0.1:8787/v1/alerts/stream
 ```
 
 The active endpoint returns the recorded state after the requested offset or after the last delivery by default. Each SSE event includes an ID tied to the run digest, single partition and offset. Send that value in `Last-Event-ID` to receive the remaining suffix. A mismatched recording returns 410, a completed cursor 204. This optional loopback API serves the recording. The public live API uses the separate relay binary.
-
-## Attribution
-
-Data Source: Environment and Climate Change Canada. [Data licence](https://eccc-msc.github.io/open-data/licence/readme_en/). This independent experiment offers no official alerts and has no government or vendor endorsement. All published experiment receipts omit the upstream file contents and private identifiers.
-
-The storm illustration is AI-generated artwork. Fraunces and DM Sans are served locally under their bundled open font licences. The implementation and tests were developed with AI assistance. This project is independent of any prior employment.
