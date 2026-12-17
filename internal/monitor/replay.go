@@ -154,12 +154,28 @@ func (s *server) replay(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	deadline, _ := ctx.Deadline()
-	streamReplay(ctx, replayWriter{w, deadline}, plan, from, until, poll, replaySpacing)
+	s.j.streamReplay(ctx, replayWriter{w, deadline}, plan, from, until, poll, replaySpacing)
 }
 
 type replayPoll func(context.Context) ([]*kgo.Record, error)
 
-func streamReplay(ctx context.Context, w http.ResponseWriter, plan replayPlan, from, until time.Time, poll replayPoll, spacing time.Duration) {
+// Receipts live outside Kafka because a write can't contain its own ack.
+// A replay never mutates the journal, latency distribution or live cursor.
+func (j *journal) replayReceipt(e event) *time.Time {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	i, ok := j.cursor[e.ID]
+	if !ok {
+		return nil
+	}
+	original := j.ring[i%capacity]
+	if original.Key != e.Key || !original.Published.Equal(e.Published) {
+		return nil
+	}
+	return original.Ack
+}
+
+func (j *journal) streamReplay(ctx context.Context, w http.ResponseWriter, plan replayPlan, from, until time.Time, poll replayPoll, spacing time.Duration) {
 	startSSE(w)
 	if send(w, ": replay\n\n") != nil {
 		return
@@ -184,6 +200,7 @@ func streamReplay(ctx context.Context, w http.ResponseWriter, plan replayPlan, f
 			if !ok {
 				continue
 			}
+			e.Ack = j.replayReceipt(e)
 			if wait := time.Until(allowed); wait > 0 {
 				select {
 				case <-ctx.Done():

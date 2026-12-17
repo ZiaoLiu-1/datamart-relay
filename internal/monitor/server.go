@@ -3,6 +3,7 @@ package monitor
 import (
 	"context"
 	"datamart-relay/internal/live"
+	"datamart-relay/internal/material"
 	"encoding/json"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 )
 
 type server struct {
+	lastDay                 time.Time
+	activeStart             map[int32]int64
 	mu                      sync.RWMutex
 	client                  *kgo.Client
 	meter                   *live.Meter
@@ -79,6 +82,12 @@ func Run(ctx context.Context, commit string) error {
 	defer cancel()
 	s := &server{j: newJournal(), client: c, started: time.Now().UTC(), version: version(commit), active: map[string]live.Alert{}, meter: live.NewMeter("api"), slots: make(chan struct{}, 64), replays: make(chan struct{}, 2)}
 	if err = s.j.load(); err != nil {
+		return err
+	}
+	init, finish := context.WithTimeout(ctx, 120*time.Second)
+	s.active, s.activeStart, err = material.Snapshot(init, c)
+	finish()
+	if err != nil {
 		return err
 	}
 	s.statistics(time.Now().UTC())

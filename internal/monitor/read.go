@@ -99,6 +99,9 @@ func (s *server) read(ctx context.Context) error {
 			if n := j.position(topic, p); n > 0 {
 				offset = kgo.NewOffset().At(n)
 			}
+			if topic == live.Active {
+				offset = kgo.NewOffset().At(s.activeStart[p])
+			}
 			assign[topic][p] = offset
 		}
 	}
@@ -114,21 +117,21 @@ func (s *server) read(ctx context.Context) error {
 			return errors.New("notification reader failed")
 		}
 		batch := []event{}
+		s.mu.Lock()
 		for _, r := range f.Records() {
 			if r.Topic == live.Active {
 				if id, v, ok := material.DecodeActive(r); ok {
-					s.mu.Lock()
 					if v == nil {
 						delete(s.active, id)
 					} else {
 						s.active[id] = *v
 					}
-					s.mu.Unlock()
 				}
 			} else {
 				batch = append(batch, decode(r, at))
 			}
 		}
+		s.mu.Unlock()
 		if len(batch) == 0 {
 			continue
 		}

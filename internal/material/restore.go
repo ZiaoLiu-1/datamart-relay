@@ -32,6 +32,22 @@ func Restore(ctx context.Context) (map[string]live.Alert, error) {
 // end from an idle timeout, a count of data rows, or the last visible record.
 // In particular, a final commit/abort marker has an offset but no alert.
 func restore(ctx context.Context, c *kgo.Client, topic string, writer bool) (*state, error) {
+	return restoreAt(ctx, c, topic, writer, nil)
+}
+
+// Snapshot fixes the tail positions before bootstrapping the API. The HTTP
+// listener starts only after all partitions have reached those stable offsets.
+func Snapshot(ctx context.Context, c *kgo.Client) (map[string]live.Alert, map[int32]int64, error) {
+	ends := map[int32]int64{}
+	s, err := restoreAt(ctx, c, live.Active, false, ends)
+	if err != nil {
+		return nil, nil, err
+	}
+	s.expire(time.Now())
+	return s.active, ends, nil
+}
+
+func restoreAt(ctx context.Context, c *kgo.Client, topic string, writer bool, ends map[int32]int64) (*state, error) {
 	a := kadm.NewClient(c)
 	ts, err := a.ListTopics(ctx, topic)
 	if err != nil {
@@ -94,6 +110,9 @@ func restore(ctx context.Context, c *kgo.Client, topic string, writer bool) (*st
 		hi, hok := end.Lookup(topic, p)
 		if !lok || !hok || lo.Offset < 0 || hi.Offset < lo.Offset {
 			return nil, fmt.Errorf("invalid restore bounds for %s/%d", topic, p)
+		}
+		if ends != nil {
+			ends[p] = hi.Offset
 		}
 		if err := s.readPartition(ctx, c, t, detail, lo.Offset, hi.Offset); err != nil {
 			return nil, fmt.Errorf("restore %s/%d: %w", topic, p, err)

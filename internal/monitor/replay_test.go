@@ -85,7 +85,7 @@ func TestReplayStreamBoundedAndMetadataOnly(t *testing.T) {
 		}
 		return batch, nil
 	}
-	streamReplay(t.Context(), replayWriter{w, now.Add(replayTimeout)}, p, now.Add(-time.Hour), now, poll, 0)
+	new(journal).streamReplay(t.Context(), replayWriter{w, now.Add(replayTimeout)}, p, now.Add(-time.Hour), now, poll, 0)
 	body := w.Body.String()
 	if strings.Contains(body, "private") || calls != 1 || strings.Count(body, "\nid: ") != 200 || !strings.HasSuffix(body, "event: end\ndata: {\"count\":200,\"limit\":200}\n\n") {
 		t.Fatalf("invalid bounded replay, polls=%d, frames=%d", calls, strings.Count(body, "\nid: "))
@@ -103,13 +103,13 @@ func TestReplayStreamBoundedAndMetadataOnly(t *testing.T) {
 func TestReplayCompletionAndPacing(t *testing.T) {
 	now := time.Now().UTC()
 	w := httptest.NewRecorder()
-	streamReplay(t.Context(), w, replayPlan{}, now, now, nil, 0)
+	new(journal).streamReplay(t.Context(), w, replayPlan{}, now, now, nil, 0)
 	if !strings.Contains(w.Body.String(), `"count":0`) {
 		t.Fatal("no completion for an empty range")
 	}
 	w = httptest.NewRecorder()
 	fail := func(context.Context) ([]*kgo.Record, error) { return nil, errors.New("sensitive upstream error") }
-	streamReplay(t.Context(), w, replayPlan{{live.Alerts, 0}: {1, 3}}, now, now, fail, 0)
+	new(journal).streamReplay(t.Context(), w, replayPlan{{live.Alerts, 0}: {1, 3}}, now, now, fail, 0)
 	if !strings.Contains(w.Body.String(), "event: error") || strings.Contains(w.Body.String(), "sensitive") {
 		t.Fatal("incorrect upstream error handling")
 	}
@@ -119,8 +119,24 @@ func TestReplayCompletionAndPacing(t *testing.T) {
 		return []*kgo.Record{{Topic: live.Alerts, Timestamp: now}, {Topic: live.Alerts, Offset: 1, Timestamp: now}}, nil
 	}
 	start := time.Now()
-	streamReplay(t.Context(), w, replayPlan{{live.Alerts, 0}: {0, 2}}, now, now, poll, replaySpacing)
+	new(journal).streamReplay(t.Context(), w, replayPlan{{live.Alerts, 0}: {0, 2}}, now, now, poll, replaySpacing)
 	if time.Since(start) < 50*time.Millisecond || !strings.Contains(w.Body.String(), `"count":2`) {
 		t.Fatal("unpaced messages")
+	}
+}
+
+func TestReplayJoinsReceiptsWithoutChangingLiveState(t *testing.T) {
+	ack := time.Now().UTC()
+	row := event{ID: "dd.notify.obs-1:7", Key: "station", Published: ack.Add(-time.Minute), Ack: &ack}
+	j := &journal{count: 1, cursor: map[string]int64{row.ID: 0}, ring: []event{row}}
+	if got := j.replayReceipt(row); got == nil || !got.Equal(ack) {
+		t.Fatal("missing available receipt")
+	}
+	row.Published = ack
+	if j.replayReceipt(row) != nil {
+		t.Fatal("reused a receipt for different data")
+	}
+	if j.replayReceipt(event{}) != nil || j.count != 1 || len(j.cursor) != 1 || len(j.samples) != 0 {
+		t.Fatal("journal changed")
 	}
 }

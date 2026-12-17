@@ -88,13 +88,26 @@ func num(m object, k string) int64 { v, _ := m[k].(float64); return int64(v) }
 func (s *server) statistics(now time.Time) {
 	j := s.j
 	j.mu.Lock()
-	j.samples = since(j.samples, now.Add(-24*time.Hour))
+	j.samples = since(j.samples, now.Add(-25*time.Hour))
 	// Samples never change after append. Limit the view so concurrent writes
 	// past the end cannot be observed by the quantile calculation.
 	rows := j.samples[:len(j.samples):len(j.samples)]
 	j.mu.Unlock()
-	latency := object{"1h": summarize(since(rows, now.Add(-time.Hour))), "24h": summarize(rows)}
+	latency := object{"1h": summarize(since(rows, now.Add(-time.Hour))), "24h": summarize(since(rows, now.Add(-24*time.Hour)))}
 	day := now.UTC().Truncate(24 * time.Hour)
+	// Finalize yesterday including its final seconds, even after a short outage.
+	if now.Sub(day) < time.Hour && s.lastDay != day {
+		yesterday := day.Add(-24 * time.Hour)
+		name := "daily-" + yesterday.Format(time.DateOnly)
+		if old := live.Read(name); len(old) > 0 {
+			full := since(rows, yesterday)
+			prev := daily(full[:len(full)-len(since(full, day))], yesterday, num(old, "reconnects"))
+			prev["reconnect_base"] = old["reconnect_base"]
+			if live.Write(name, prev) == nil {
+				s.lastDay = day
+			}
+		}
+	}
 	key := "daily-" + day.Format(time.DateOnly)
 	prev := live.Read(key)
 	total := num(live.Read("bridge"), "reconnects")
