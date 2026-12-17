@@ -1,0 +1,14 @@
+8.30.1
+10:30PM INF 24 commits scanned.
+10:30PM INF scanned ~747747 bytes (747.75 KB) in 170ms
+10:30PM WRN leaks found: 1
+Reviewed history hit at a232ccb positions.json:9. SHA-256 reproduced solely from 14892 public offset IDs. False positive.
+History findings: 1 unexplained: 0
+10:30PM INF scanned ~1083515 bytes (1.08 MB) in 272ms
+10:30PM INF no leaks found
+10:30PM INF scanned ~16023 bytes (16.02 KB) in 25.9ms
+10:30PM INF no leaks found
+remote .env 0600, exact Kafka ID / secret matches 0 in 8 Docker log lines and 11 runtime metadata / diagnostic files
+10:30PM INF scanned ~926 bytes (926 bytes) in 511ms
+10:30PM INF no leaks found
+PASS history, worktree, diagnostics and running service logs

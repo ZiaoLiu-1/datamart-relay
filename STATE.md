@@ -1,8 +1,18 @@
 # Datamart Relay release record
 
+## Live service · 2026-12-16 Toronto
+
+The [public project](https://ziaoliu.io/pages/datamart-relay/) runs a continuous single-host Go relay using an existing Confluent Cloud Basic cluster. [Eleven acceptance checks](docs/acceptance.md), [operations](docs/live.md), [decisions](DECISIONS.md) and [the new tests](evidence/live/tests.md) document the release. Its private local Git history starts at the recording. No application, résumé or public repository was changed.
+
+The final four-service build `97bf92e8492a` started before the 02:58:19–03:28:29 UTC observation on December 17. Across 182 samples the four processes were healthy, the clock was synchronized and the bridge had one established AMQPS connection. The independent read-committed count, Kafka receipts and API journal agreed on all 14,892 notification positions between the two frozen offset vectors. The 120-second outage drill and 60-second SSE disconnect occurred before that window. The first outage exposed a timestamp timeout defect. Its fix and the limits of the repeat are in [the decision record](DECISIONS.md).
+
+The active alert view starts at first intake. Sampling cannot establish all-source completeness. This is an independent learning project with AI-assisted implementation. Reproduce and explain the work before attributing personal contributions to an application. The Mac is the authorized engineering checkout for this project, with the ARM64 server as the deployment target. Cloud fees accrue according to usage and the actual billing agreement. Recheck the billing page after settlement.
+
+## Original static release · historical record
+
 2026-12-16 Toronto (2026-12-17 UTC). The user authorized Mac implementation and testing for this project while Desktop was offline. The Mac project is the single engineering copy for this exception. Only the static site and seven sanitized JSON receipts were published to [the project page](https://ziaoliu.io/pages/datamart-relay/). No portfolio-home, cloud, security or shared reverse-proxy configuration changes were required.
 
-## Verified
+### Verified in the original recording
 
 - The [run](site/run.json) and [20 separate trials](site/repeats.json) executed against three local Kafka 4.4.0 KRaft nodes. All 20 additional trials matched the expected B and G. Their individual reports live under [evidence/repeats](evidence/repeats/). The timing median is 51.9915 ms. The headline run took 53.655 ms.
 - The [AMQP experiment](site/boundary.json) closed one RabbitMQ channel between the Kafka and AMQP acknowledgements. The new delivery occupied another Kafka offset. The [share group test](site/share.json) separately verified native dead-letter handling and redelivery.
@@ -12,6 +22,6 @@
 - The static publisher preview and deployment succeeded. All 16 files matched the [SHA-256 manifest](evidence/site.sha256) over HTTPS. Desktop and narrow Chrome checks exercised stopping, resuming, stepping through five waiting messages, the final B and G state, the faulty comparison and the record ledger. The final page was checked at 1,960 and 391 CSS pixels. A small viewport emulates layout and does not validate a physical phone.
 - The local HTTP recording API was exercised on loopback. Its automated tests check all reconnect positions, malformed and stale cursors, an altered state, and a completed stream. The site itself requires no running API. The three brokers, test queue and local server were stopped after verification.
 
-## Where to resume
+### Where to resume the original recording
 
 See the [runbook](README.md), [source contract](docs/source.md), [share lab](docs/share.md) and [interview route](docs/interview.md). The project does not try to run continuous national alert coverage. The share-group experiment is separate from the bounded CAP downloader. The public site cannot trigger broker operations. No Confluent resources were created or altered, and there is no public code repository or job submission in this release. Verify personal contribution before using this project in application materials.

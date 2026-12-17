@@ -2,7 +2,7 @@
 
 A learning project on Confluent Cloud and Apache Kafka — by Ziao Liu
 
-[Live monitor](https://ziaoliu.io/pages/datamart-relay/) · [Status](https://ziaoliu.io/pages/datamart-relay/api/status) · [Release checks](STATE.md) · [Design decisions](DECISIONS.md) · [Operations](docs/live.md)
+[Live monitor](https://ziaoliu.io/pages/datamart-relay/) · [Status](https://ziaoliu.io/pages/datamart-relay/api/status) · [Release checks](docs/acceptance.md) · [Design decisions](DECISIONS.md) · [Operations](docs/live.md)
 
 I wanted to see what happens to a weather notification after a consumer has acknowledged it. The source queue can keep a backlog while a reader is away. Once a reader has acknowledged that backlog, I still want to replay a time window and check a change to my code. The relay stores those notifications in Kafka. You can try a bounded replay from the last ten minutes on the same page as the live stream.
 
