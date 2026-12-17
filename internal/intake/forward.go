@@ -3,11 +3,10 @@ package intake
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"datamart-relay/internal/live"
-
-	"fmt"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/twmb/franz-go/pkg/kerr"
 	"github.com/twmb/franz-go/pkg/kgo"
@@ -40,11 +39,11 @@ type result struct {
 // from different partitions in any order. Each callback therefore carries its
 // own delivery tag, and Ack(false) never confirms an earlier pending record.
 // Losing this connection after a successful write permits a redelivery.
-func forward(ctx context.Context, deliveries <-chan amqp.Delivery, producer asyncProducer, save func(*kgo.Record, time.Time) error, recent *window, m meter) error {
+func (q feed) forward(ctx context.Context, deliveries <-chan amqp.Delivery, producer asyncProducer, save func(*kgo.Record, time.Time) error, recent *window, m meter) error {
 	// Every outstanding write has its own slot, even if we return on error.
 	// Callbacks neither block a later Kafka write nor ack an old AMQP channel.
 	var diagnostics rejectionLog
-	done := make(chan result, inFlight)
+	done := make(chan result, q.limit)
 	pending := 0
 	// A stop stops intake immediately, but in-flight Kafka writes still
 	// have a chance to complete inside Compose's 30-second grace period.
@@ -54,6 +53,11 @@ func forward(ctx context.Context, deliveries <-chan amqp.Delivery, producer asyn
 	var deadline <-chan time.Time
 	shutdown := ctx.Done()
 	drain := func(reason error) {
+		if stopping != nil && errors.Is(stopping, errClosed) {
+			// An orderly delivery-stream close must not mask an outstanding
+			// write or ACK failure during retirement.
+			stopping = reason
+		}
 		if stopping == nil {
 			stopping = reason
 			shutdown, deliveries = nil, nil
@@ -68,7 +72,7 @@ func forward(ctx context.Context, deliveries <-chan amqp.Delivery, producer asyn
 			return stopping
 		}
 		input := deliveries
-		if pending == inFlight {
+		if pending == q.limit {
 			input = nil
 		}
 		select {
@@ -89,13 +93,15 @@ func forward(ctx context.Context, deliveries <-chan amqp.Delivery, producer asyn
 			}
 			r, duplicate, err := noticeRecord(d, now, recent)
 			if err != nil {
-				// Do not let a malformed announcement poison every restart.
-				m.Add("rejected", 1)
 				diagnostics.record(m, now, d, err)
-				if err := d.Reject(false); err != nil {
-					drain(err)
+				r = quarantineRecord(d, now, err, 0)
+				if r == nil {
+					m.Add("oversized", 1)
+					if err := d.Reject(false); err != nil {
+						drain(err)
+					}
+					continue
 				}
-				continue
 			}
 			if duplicate {
 				m.Add("duplicates", 1)
@@ -103,7 +109,9 @@ func forward(ctx context.Context, deliveries <-chan amqp.Delivery, producer asyn
 			if r.Topic == live.Alerts && string(r.Key) == unknownOffice {
 				m.Add("office_unknown", 1)
 			}
+			r.Headers = append(r.Headers, kgo.RecordHeader{Key: "source_queue", Value: []byte(q.role)})
 			pending++
+			m.Set("in_flight", pending)
 			write, cancel := context.WithTimeout(pubCtx, 45*time.Second)
 			producer.Produce(write, r, func(record *kgo.Record, err error) {
 				cancel()
@@ -111,6 +119,7 @@ func forward(ctx context.Context, deliveries <-chan amqp.Delivery, producer asyn
 			})
 		case c := <-done:
 			pending--
+			m.Set("in_flight", pending)
 			if c.err != nil {
 				var broker *kerr.Error
 				if errors.As(c.err, &broker) {
@@ -121,12 +130,18 @@ func forward(ctx context.Context, deliveries <-chan amqp.Delivery, producer asyn
 				drain(errProduce)
 				continue
 			}
-			if err := save(c.record, c.at); err != nil {
-				drain(errReceipt)
-				continue
+			if c.record.Topic == live.Quarantine {
+				// Quarantine has no public event or latency receipt.
+				m.Add("quarantined", 1)
+			} else {
+				recent.remember(noticeID(c.record))
+				if err := save(c.record, c.at); err != nil {
+					drain(errReceipt)
+					continue
+				}
+				m.Add("forwarded", 1)
+				m.Set("last_at", c.at)
 			}
-			m.Add("forwarded", 1)
-			m.Set("last_at", c.at)
 			if err := c.delivery.Ack(false); err != nil {
 				drain(err)
 			}

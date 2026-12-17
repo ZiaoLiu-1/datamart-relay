@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"strings"
 	"time"
 
 	"datamart-relay/internal/live"
-	"datamart-relay/internal/source"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/twmb/franz-go/pkg/kgo"
 )
@@ -50,8 +50,8 @@ func nextExpiry(expiry time.Duration, err error) time.Duration {
 	return expiry
 }
 
-// Bridge uses exactly one connection and one exclusive consumer for both
-// notification types. A disconnect closes the old socket before the next dial.
+// Bridge uses exactly one connection. Independent producers and channel
+// workers isolate an observation backlog from the alert consumer.
 func Bridge(ctx context.Context) error {
 	lock, err := singleton("bridge")
 	if err != nil {
@@ -65,23 +65,28 @@ func Bridge(ctx context.Context) error {
 	defer m.Flush()
 	m.Set("connections", 0)
 	m.Set("connected", false)
-	// franz-go v1.22.4 measures RecordDeliveryTimeout from Record.Timestamp.
-	// Backlog has old pubTime by design. Bound each write's context instead.
-	p, err := live.New(kgo.MaxBufferedRecords(inFlight), kgo.ProducerLinger(10*time.Millisecond))
-	if err != nil {
-		return err
+	mode := os.Getenv("RELAY_MIGRATION")
+	if mode != "" && mode != "overlap" {
+		return errors.New("unknown migration mode")
 	}
-	defer p.Close()
-	recent := newWindow(65536)
-	expiry := maxExpiry
-	// Repeat the accepted declaration on restart, including a prior fallback.
-	if prior := time.Duration(m.Get("queue_expires_ms")) * time.Millisecond; prior >= 5*time.Minute && prior <= maxExpiry {
-		expiry = prior
+	m.Set("migration_mode", mode)
+	b := &relay{m: m, recent: newWindow(65536), save: live.Ack, exchange: "xpublic"}
+	for _, q := range feeds(mode == "overlap" && m.Get("legacy_retired") == 0) {
+		// Do not use RecordDeliveryTimeout: franz-go measures it from
+		// pubTime, which may predate a restart by hours. Bound each write.
+		p, err := live.New(kgo.MaxBufferedRecords(q.limit), kgo.ProducerLinger(10*time.Millisecond))
+		if err != nil {
+			return err
+		}
+		defer p.Close()
+		q.producer = p
+		b.queues = append(b.queues, q)
 	}
+	b.init()
 	backoff := time.Second
 	for ctx.Err() == nil {
 		start := time.Now()
-		err = subscribe(ctx, p, m, recent, &expiry)
+		err = b.subscribe(ctx)
 		if ctx.Err() != nil {
 			break
 		}
@@ -117,7 +122,7 @@ func failureKind(err error) string {
 	}
 }
 
-func subscribe(ctx context.Context, p asyncProducer, m meter, recent *window, expiry *time.Duration) error {
+func (b *relay) subscribe(ctx context.Context) error {
 	const identity = "anonymous"
 	conn, err := amqp.DialConfig("amqps://dd.weather.gc.ca:5671/", amqp.Config{
 		SASL: []amqp.Authentication{&amqp.PlainAuth{Username: identity, Password: identity}},
@@ -127,36 +132,11 @@ func subscribe(ctx context.Context, p asyncProducer, m meter, recent *window, ex
 	if err != nil {
 		return err
 	}
-	m.Set("connections", 1)
+	b.m.Set("connections", 1)
 	defer func() {
 		_ = conn.CloseDeadline(time.Now().Add(3 * time.Second))
-		m.Set("connections", 0)
-		m.Set("connected", false)
+		b.m.Set("connections", 0)
+		b.m.Set("connected", false)
 	}()
-	ch, err := conn.Channel()
-	if err != nil {
-		return err
-	}
-	_, err = ch.QueueDeclare(queueName, true, false, false, false, amqp.Table{"x-expires": int32(expiry.Milliseconds())})
-	if err != nil {
-		*expiry = nextExpiry(*expiry, err)
-		return err
-	}
-	m.Set("queue_expires_ms", expiry.Milliseconds())
-	for _, binding := range []string{source.Binding, source.ObservationBinding} {
-		if err := ch.QueueBind(queueName, binding, "xpublic", false, nil); err != nil {
-			return err
-		}
-	}
-	if err := ch.Qos(inFlight, 0, false); err != nil {
-		return err
-	}
-	deliveries, err := ch.ConsumeWithContext(ctx, queueName, "datamart-relay", false, true, false, false, nil)
-	if err != nil {
-		return err
-	}
-	m.Set("connected", true)
-	m.Set("produce_error", nil)
-	log.Printf("bridge subscribed to CAP and SWOB, one AMQPS connection, accepted x-expires=%dms", expiry.Milliseconds())
-	return forward(ctx, deliveries, p, live.Ack, recent, m)
+	return b.serve(ctx, conn)
 }

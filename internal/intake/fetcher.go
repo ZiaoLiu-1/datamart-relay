@@ -145,6 +145,19 @@ func (d *downloader) handle(ctx context.Context, p capSink, r *kgo.Record) error
 		{Key: "received_at", Value: []byte(n.ReceivedAt.UTC().Format(time.RFC3339Nano))},
 		{Key: "sha256", Value: []byte(fmt.Sprintf("%x", sha256.Sum256(raw)))},
 	}}
+	// Preserve an explicit, bounded set of origin headers. A replayed
+	// quarantine entry keeps its original timestamps but must not enter
+	// the live fetch latency distribution.
+	requeued := false
+	for _, h := range r.Headers {
+		switch h.Key {
+		case "requeued_from":
+			requeued = true
+			record.Headers = append(record.Headers, h)
+		case "routing_key", "reason", "attempts", "source_queue":
+			record.Headers = append(record.Headers, h)
+		}
+	}
 	if err := p.ProduceSync(ctx, record).FirstErr(); err != nil {
 		return errors.New("CAP write failed, input not committed")
 	}
@@ -152,7 +165,11 @@ func (d *downloader) handle(ctx context.Context, p capSink, r *kgo.Record) error
 	d.m.Add("verified", 1)
 	completed := d.now()
 	d.m.Set("last_at", completed.UTC())
-	d.m.Set("fetch_ms", d.successful.Add(completed.Sub(d.last)))
+	if requeued {
+		d.m.Add("requeued_verified", 1)
+	} else {
+		d.m.Set("fetch_ms", d.successful.Add(completed.Sub(d.last)))
+	}
 	// A restart here can redeliver a CAP document. Materialization must
 	// tolerate the same CAP identity at multiple Kafka offsets.
 	return p.CommitRecords(ctx, r)
@@ -167,7 +184,7 @@ func Fetcher(ctx context.Context) error {
 	}
 	defer lock.Close()
 	m := live.NewMeter("fetcher")
-	for _, k := range []string{"downloads", "verified", "failed", "duplicates", "download_errors", "min_interval_ms", "deferred"} {
+	for _, k := range []string{"downloads", "verified", "failed", "duplicates", "download_errors", "min_interval_ms", "deferred", "requeued_verified"} {
 		m.Add(k, 0)
 	}
 	m.Set("user_agent", source.UserAgent)
@@ -188,7 +205,7 @@ func Fetcher(ctx context.Context) error {
 }
 
 func (d *downloader) consume(ctx context.Context) error {
-	c, err := live.New(kgo.ConsumerGroup(live.FetchGroup), kgo.ConsumeTopics(live.Alerts), kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()), kgo.DisableAutoCommit(), kgo.BlockRebalanceOnPoll(), kgo.RecordDeliveryTimeout(45*time.Second))
+	c, err := live.New(kgo.ConsumerGroup(live.FetchGroup), kgo.ConsumeTopics(live.Alerts), kgo.FetchIsolationLevel(kgo.ReadCommitted()), kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()), kgo.DisableAutoCommit(), kgo.BlockRebalanceOnPoll(), kgo.RecordDeliveryTimeout(45*time.Second))
 	if err != nil {
 		return err
 	}

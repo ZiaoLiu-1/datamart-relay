@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"datamart-relay/internal/live"
@@ -31,6 +32,7 @@ var (
 // A duplicate stays in Kafka: this diagnostic filter is not an authority on
 // which deliveries can be discarded. Memory is bounded by the window size.
 type window struct {
+	mu   sync.Mutex
 	ring [][32]byte
 	next int
 	keys map[[32]byte]struct{}
@@ -39,9 +41,16 @@ type window struct {
 func newWindow(limit int) *window {
 	return &window{ring: make([][32]byte, 0, limit), keys: make(map[[32]byte]struct{}, limit)}
 }
-func (w *window) contains(k [32]byte) bool { _, ok := w.keys[k]; return ok }
+func (w *window) contains(k [32]byte) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	_, ok := w.keys[k]
+	return ok
+}
 func (w *window) remember(k [32]byte) {
-	if w.contains(k) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if _, ok := w.keys[k]; ok {
 		return
 	}
 	if len(w.ring) < cap(w.ring) {
@@ -65,6 +74,23 @@ func textHeader(v any) (string, bool) {
 	default:
 		return "", false
 	}
+}
+
+// During migration both consumers share this key. A previous observation
+// qualifies only after Kafka has confirmed it. Redelivery is independent.
+func noticeID(r *kgo.Record) [32]byte {
+	var path, sum, pub string
+	for _, h := range r.Headers {
+		switch h.Key {
+		case "relPath":
+			path = string(h.Value)
+		case "sum":
+			sum = string(h.Value)
+		case "pubTime":
+			pub = string(h.Value)
+		}
+	}
+	return sha256.Sum256([]byte(path + "\x00" + sum + "\x00" + pub))
 }
 
 // From the CAP file name, use the issuing office even where the directory
@@ -109,9 +135,6 @@ func noticeRecord(d amqp.Delivery, now time.Time, recent *window) (*kgo.Record, 
 	if d.RoutingKey != prefix && !strings.HasPrefix(d.RoutingKey, prefix+".") {
 		return nil, false, errRoute
 	}
-	identity := sha256.Sum256([]byte(path + "\x00" + sum + "\x00" + pub.Format(time.RFC3339Nano)))
-	duplicate := recent.contains(identity)
-	recent.remember(identity)
 	rec := &kgo.Record{Topic: topic, Timestamp: pub, Key: []byte(key), Value: d.Body, Headers: []kgo.RecordHeader{
 		{Key: "pubTime", Value: []byte(pub.UTC().Format(time.RFC3339Nano))},
 		{Key: "received_at", Value: []byte(now.UTC().Format(time.RFC3339Nano))},
@@ -120,7 +143,8 @@ func noticeRecord(d amqp.Delivery, now time.Time, recent *window) (*kgo.Record, 
 		{Key: "sum", Value: []byte(sum)},
 		{Key: "parts", Value: []byte(parts)},
 		{Key: "redelivered", Value: []byte(strconv.FormatBool(d.Redelivered))},
-		{Key: "duplicate", Value: []byte(strconv.FormatBool(duplicate))},
 	}}
+	duplicate := recent.contains(noticeID(rec))
+	rec.Headers = append(rec.Headers, kgo.RecordHeader{Key: "duplicate", Value: []byte(strconv.FormatBool(duplicate))})
 	return rec, duplicate, nil
 }

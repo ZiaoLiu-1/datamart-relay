@@ -214,3 +214,31 @@ func TestGoneFileDoesNotBlockPartition(t *testing.T) {
 		t.Fatal("permanent failure not bounded")
 	}
 }
+
+func TestRequeuedAlertPreservesOriginWithoutLiveTiming(t *testing.T) {
+	d, _ := fakeDownloader(t)
+	p := &sink{}
+	r := warningRecord(t)
+	provenance := map[string]string{
+		"routing_key": warningRoute, "source_queue": "alerts", "reason": "cap-path",
+		"attempts": "2", "requeued_from": live.Quarantine + "-0:17",
+	}
+	for k, v := range provenance {
+		r.Headers = append(r.Headers, kgo.RecordHeader{Key: k, Value: []byte(v)})
+	}
+	r.Headers = append(r.Headers, kgo.RecordHeader{Key: "private-extra", Value: []byte("ignored")})
+	if err := d.handle(context.Background(), p, r); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.output) != 1 || d.m.Get("requeued_verified") != 1 || d.m.Get("verified") != 1 || d.m.(counters)["fetch_ms"] != nil {
+		t.Fatalf("unexpected counters %v", d.m)
+	}
+	for k, v := range provenance {
+		if got := labHeader(p.output[0], k); got != v {
+			t.Fatalf("header %s lost", k)
+		}
+	}
+	if labHeader(p.output[0], "private-extra") != "" {
+		t.Fatal("unexpected header copied")
+	}
+}

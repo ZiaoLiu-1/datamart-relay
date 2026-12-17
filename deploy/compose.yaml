@@ -29,7 +29,7 @@ services:
   bridge:
     <<: *relay
     command: [bridge]
-    environment: {ROLE: bridge, RELAY_DATA: /data}
+    environment: {ROLE: bridge, RELAY_DATA: /data, RELAY_MIGRATION: overlap}
   fetcher:
     <<: *relay
     command: [fetcher]

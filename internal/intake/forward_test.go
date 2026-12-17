@@ -39,6 +39,7 @@ func TestRoutesAndSourceTime(t *testing.T) {
 		if err != nil || dup || r.Topic != tc.topic || string(r.Key) != tc.key || string(r.Value) != tc.body || r.Timestamp.Format(time.RFC3339Nano) != "2026-12-17T01:49:55.382Z" {
 			t.Fatalf("record %+v dup %v err %v", r, dup, err)
 		}
+		w.remember(noticeID(r))
 		d.Redelivered = true
 		r, dup, err = noticeRecord(d, recv, w)
 		if err != nil || !dup {
@@ -114,7 +115,7 @@ func TestOutOfOrderAcks(t *testing.T) {
 	defer cancel()
 	a := &fakeAMQP{cancel: cancel}
 	c := make(chan amqp.Delivery, 3)
-	c <- amqp.Delivery{Body: []byte("bad"), Acknowledger: a, DeliveryTag: 3}
+	c <- amqp.Delivery{Body: make([]byte, maxQuarantineBody+1), Acknowledger: a, DeliveryTag: 3}
 	for i := 1; i <= 2; i++ {
 		c <- amqp.Delivery{Body: []byte(swob), RoutingKey: swobRoute, Acknowledger: a, DeliveryTag: uint64(i), Redelivered: i == 2}
 	}
@@ -136,9 +137,9 @@ func TestOutOfOrderAcks(t *testing.T) {
 		a.steps = append(a.steps, fmt.Sprintf("save%d", r.Offset))
 		return nil
 	}
-	err := forward(ctx, c, p, save, newWindow(2), m)
+	err := (feed{role: "obs", limit: inFlight}).forward(ctx, c, p, save, newWindow(2), m)
 	expected := []string{"reject3:false", "save2", "ack2", "save1", "ack1"}
-	if !errors.Is(err, context.Canceled) || !reflect.DeepEqual(a.steps, expected) || m.Get("duplicates") != 1 || m.Get("redelivered") != 1 || m.Get("forwarded") != 2 || m.Get("rejected") != 1 {
+	if !errors.Is(err, context.Canceled) || !reflect.DeepEqual(a.steps, expected) || m.Get("duplicates") != 0 || m.Get("redelivered") != 1 || m.Get("forwarded") != 2 || m.Get("oversized") != 1 {
 		t.Fatalf("steps %v, err %v, counters %v", a.steps, err, m)
 	}
 }
@@ -164,7 +165,7 @@ func TestFailedWriteStaysUnacked(t *testing.T) {
 				}
 				return errors.New("injected receipt failure")
 			}
-			err := forward(ctx, c, p, save, newWindow(2), counters{})
+			err := (feed{role: "obs", limit: inFlight}).forward(ctx, c, p, save, newWindow(2), counters{})
 			if err == nil || ctx.Err() != nil || len(a.steps) != 0 {
 				t.Fatalf("steps %v err %v", a.steps, err)
 			}
@@ -247,8 +248,80 @@ func TestShutdownDrainsKafkaAndMarksUnknownOffice(t *testing.T) {
 		a.steps = append(a.steps, "save")
 		return nil
 	}
-	err := forward(ctx, deliveries, p, save, newWindow(2), m)
+	err := (feed{role: "obs", limit: inFlight}).forward(ctx, deliveries, p, save, newWindow(2), m)
 	if !errors.Is(err, context.Canceled) || !reflect.DeepEqual(a.steps, []string{"save", "ack1"}) || len(deliveries) != 1 || m.Get("office_unknown") != 2 || m.Get("forwarded") != 1 {
 		t.Fatalf("err=%v steps=%v counters=%v", err, a.steps, m)
+	}
+}
+
+func TestDuplicateOnlyAfterKafkaConfirmation(t *testing.T) {
+	w := newWindow(8)
+	for idx, tc := range []struct{ fail, duplicate bool }{
+		{true, false},  // producer failed
+		{false, false}, // redelivery succeeds for the first time
+		{false, true},  // an earlier copy is now confirmed
+	} {
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		a := &fakeAMQP{cancel: cancel}
+		c := make(chan amqp.Delivery, 1)
+		c <- amqp.Delivery{Body: []byte(swob), RoutingKey: swobRoute, Acknowledger: a, DeliveryTag: 1, Redelivered: idx > 0}
+		p := produceFunc(func(ctx context.Context, r *kgo.Record, fn func(*kgo.Record, error)) {
+			if labHeader(r, "duplicate") != fmt.Sprint(tc.duplicate) || labHeader(r, "redelivered") != fmt.Sprint(idx > 0) {
+				t.Fatalf("pass %d wrong flags", idx)
+			}
+			if tc.fail {
+				fn(r, errors.New("Kafka failure"))
+			} else {
+				fn(r, nil)
+			}
+		})
+		m := counters{}
+		err := (feed{role: "obs", limit: 1}).forward(ctx, c, p, func(*kgo.Record, time.Time) error { return nil }, w, m)
+		cancel()
+		if tc.fail != errors.Is(err, errProduce) || (m.Get("duplicates") == 1) != tc.duplicate || tc.fail != (len(a.steps) == 0) {
+			t.Fatalf("pass=%d err=%v counts=%v acks=%v", idx, err, m, a.steps)
+		}
+	}
+}
+
+func TestQuarantineRequiresKafkaConfirmation(t *testing.T) {
+	for _, fail := range []bool{true, false} {
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		a := &fakeAMQP{cancel: cancel}
+		c := make(chan amqp.Delivery, 1)
+		d := amqp.Delivery{Body: []byte("broken"), RoutingKey: warningRoute, Headers: amqp.Table{"sum": []byte("raw"), "parts": "1,9,1,0,0", "private": "ignore"}, Acknowledger: a, DeliveryTag: 1, Redelivered: true}
+		c <- d
+		p := produceFunc(func(ctx context.Context, r *kgo.Record, fn func(*kgo.Record, error)) {
+			if len(a.steps) != 0 || r.Topic != live.Quarantine || string(r.Value) != "broken" {
+				t.Fatal("early ACK or wrong quarantine value")
+			}
+			for k, v := range map[string]string{"sum": "raw", "parts": "1,9,1,0,0", "attempts": "0", "reason": "field-count", "routing_key": warningRoute, "redelivered": "true", "source_queue": "alerts", "private": ""} {
+				if labHeader(r, k) != v {
+					t.Fatalf("incorrect quarantine header %s", k)
+				}
+			}
+			if _, err := time.Parse(time.RFC3339Nano, labHeader(r, "received_at")); err != nil {
+				t.Fatal(err)
+			}
+			if fail {
+				fn(r, errors.New("Kafka unavailable"))
+			} else {
+				fn(r, nil)
+			}
+		})
+		m := counters{}
+		err := (feed{role: "alerts", limit: 1}).forward(ctx, c, p, func(*kgo.Record, time.Time) error { t.Fatal("quarantine leaked to receipt stream"); return nil }, newWindow(8), m)
+		cancel()
+		if fail != errors.Is(err, errProduce) || fail != (len(a.steps) == 0) || fail != (m.Get("quarantined") == 0) || m.Get("forwarded") != 0 || m.Get("oversized") != 0 {
+			t.Fatalf("fail=%t err=%v counters=%v steps=%v", fail, err, m, a.steps)
+		}
+	}
+}
+
+func TestQuarantinePreservesMalformedHeaders(t *testing.T) {
+	d := amqp.Delivery{Headers: amqp.Table{"sum": strings.Repeat("x", 257), "parts": int64(42)}}
+	r := quarantineRecord(d, time.Now(), errSumHeader, 0)
+	if len(labHeader(r, "sum")) != 257 || labHeader(r, "invalid_header") != "parts" || r.Value == nil {
+		t.Fatal("unsupported headers became indistinguishable from valid input")
 	}
 }
