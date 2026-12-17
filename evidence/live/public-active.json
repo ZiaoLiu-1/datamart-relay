@@ -1,0 +1,38 @@
+[
+  {
+    "identifier": "urn:oid:2.49.0.1.124.0614211288.2026",
+    "sender": "cap-pac@canada.ca",
+    "msgType": "Update",
+    "url": "https://dd2.weather.gc.ca/20261217/WXO-DD/alerts/cap/20261217/CWUL/03/T_WWCN10_C_CWUL_202612170301_0614211288.cap",
+    "sent": "2026-12-17T03:04:06Z",
+    "expires": "2026-12-17T18:02:06Z",
+    "references": 3
+  },
+  {
+    "identifier": "urn:oid:2.49.0.1.124.1616131976.2026",
+    "sender": "cap-pac@canada.ca",
+    "msgType": "Update",
+    "url": "https://dd1.weather.gc.ca/20261217/WXO-DD/alerts/cap/20261217/CWUL/02/T_WWCN10_C_CWUL_202612170241_1616131976.cap",
+    "sent": "2026-12-17T02:48:21Z",
+    "expires": "2026-12-17T18:48:21Z",
+    "references": 1
+  },
+  {
+    "identifier": "urn:oid:2.49.0.1.124.2768485077.2026",
+    "sender": "cap-pac@canada.ca",
+    "msgType": "Update",
+    "url": "https://dd1.weather.gc.ca/20261217/WXO-DD/alerts/cap/20261217/CWUL/02/T_WSCN10_C_CWUL_202612170252_2768485077.cap",
+    "sent": "2026-12-17T02:52:51Z",
+    "expires": "2026-12-17T03:52:51Z",
+    "references": 5
+  },
+  {
+    "identifier": "urn:oid:2.49.0.1.124.3406971986.2026",
+    "sender": "cap-pac@canada.ca",
+    "msgType": "Update",
+    "url": "https://dd2.weather.gc.ca/20261217/WXO-DD/alerts/cap/20261217/CWUL/03/T_WWCN10_C_CWUL_202612170301_3406971986.cap",
+    "sent": "2026-12-17T03:01:32Z",
+    "expires": "2026-12-17T04:01:32Z",
+    "references": 8
+  }
+]

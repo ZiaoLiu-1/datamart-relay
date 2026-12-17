@@ -1,0 +1,48 @@
+{
+  "expected": 14892,
+  "ack_receipts": 14892,
+  "read_ids": 14892,
+  "duplicates": 0,
+  "missing_ids": 0,
+  "expected_sha256": "e2a3894bbb724574584ddb1c504df4c6202772de16fff5601a4b3af89bbba6ce",
+  "acks_sha256": "e2a3894bbb724574584ddb1c504df4c6202772de16fff5601a4b3af89bbba6ce",
+  "api_sha256": "e2a3894bbb724574584ddb1c504df4c6202772de16fff5601a4b3af89bbba6ce",
+  "notice_timings_ms": {
+    "obs": {
+      "n": 14890,
+      "source_bridge": {
+        "p50": 2657.56,
+        "p95": 10629.76,
+        "p99": 15148.794
+      },
+      "bridge_kafka": {
+        "p50": 22.528,
+        "p95": 25.153,
+        "p99": 42.03
+      },
+      "kafka_api": {
+        "p50": 0.214,
+        "p95": 19.516,
+        "p99": 24.965
+      }
+    },
+    "alerts": {
+      "n": 2,
+      "source_bridge": {
+        "p50": 10549.5,
+        "p95": 11821.015,
+        "p99": 11821.015
+      },
+      "bridge_kafka": {
+        "p50": 148.647,
+        "p95": 204.151,
+        "p99": 204.151
+      },
+      "kafka_api": {
+        "p50": -0.075,
+        "p95": 0.059,
+        "p99": 0.059
+      }
+    }
+  }
+}

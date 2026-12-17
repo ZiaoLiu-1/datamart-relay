@@ -1,0 +1,6 @@
+NTPSynchronized=yes
+api healthy 30 minutes ago
+bridge healthy 30 minutes ago
+fetcher healthy 30 minutes ago
+materializer healthy 30 minutes ago
+materializer-1  | 2026/12/17 02:57:51 materializer restored from alerts.active rows=2 sha256=81c8328100e8fd12a1d71a3cf95d0b6fa1c762037ba821cac3bf78caeef7403b

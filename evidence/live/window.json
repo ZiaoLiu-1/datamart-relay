@@ -1,0 +1,39 @@
+{
+  "start": "2026-12-17T02:58:19.331869728Z",
+  "end": "2026-12-17T03:28:29.336621431Z",
+  "duration_seconds": 1810.0047521591187,
+  "samples": 182,
+  "commit": "97bf92e8492a",
+  "healthy_all_four": true,
+  "clock_synchronized": true,
+  "amqps_sockets": [
+    1,
+    1
+  ],
+  "interval_deltas": {
+    "api": 14993,
+    "forwarded": 14994,
+    "duplicates": 0,
+    "redelivered": 0,
+    "rejected": 0,
+    "reconnects": 0,
+    "downloads": 2
+  },
+  "cap_requests": 2,
+  "directory_requests": 0,
+  "min_request_interval_s": 175.74782490730286,
+  "fastest_inter_request_hz": 0.005689970846168048,
+  "max_requests_in_any_half_open_two_seconds": 1,
+  "topic_records": {
+    "alerts.active": 21,
+    "alerts.cap": 4,
+    "dd.notify.alerts": 4,
+    "dd.notify.obs": 21593
+  },
+  "observed_record_deltas": {
+    "alerts.active": 13,
+    "alerts.cap": 2,
+    "dd.notify.alerts": 2,
+    "dd.notify.obs": 14890
+  }
+}
