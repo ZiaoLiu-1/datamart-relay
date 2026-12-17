@@ -1,9 +1,9 @@
 [
   {
     "description": "Datamart Relay four scoped Kafka topics",
-    "owner": "sa-o2pp7x9",
+    "owner": "<SERVICE_ACCOUNT_ID>",
     "resource_type": "kafka",
-    "resource": "lkc-v7zkjg5",
+    "resource": "<KAFKA_CLUSTER_ID>",
     "created": "2026-12-17T02:38:06Z"
   }
 ]
