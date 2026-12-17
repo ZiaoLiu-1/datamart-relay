@@ -11,6 +11,12 @@ import (
 
 const inFlight = 128
 
+var (
+	errClosed  = errors.New("AMQP delivery channel closed")
+	errProduce = errors.New("Kafka refused a notification")
+	errReceipt = errors.New("cannot record Kafka acknowledgement")
+)
+
 type asyncProducer interface {
 	Produce(context.Context, *kgo.Record, func(*kgo.Record, error))
 }
@@ -45,7 +51,7 @@ func forward(ctx context.Context, deliveries <-chan amqp.Delivery, producer asyn
 			return ctx.Err()
 		case d, ok := <-input:
 			if !ok {
-				return errors.New("AMQP delivery channel closed")
+				return errClosed
 			}
 			now := time.Now().UTC()
 			m.Add("received", 1)
@@ -71,10 +77,10 @@ func forward(ctx context.Context, deliveries <-chan amqp.Delivery, producer asyn
 		case c := <-done:
 			pending--
 			if c.err != nil {
-				return errors.New("Kafka refused a notification")
+				return errProduce
 			}
 			if err := save(c.record, c.at); err != nil {
-				return errors.New("cannot record Kafka acknowledgement")
+				return errReceipt
 			}
 			m.Add("forwarded", 1)
 			m.Set("last_at", c.at)

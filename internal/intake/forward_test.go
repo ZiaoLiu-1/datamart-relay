@@ -1,0 +1,197 @@
+package intake
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"datamart-relay/internal/live"
+	amqp "github.com/rabbitmq/amqp091-go"
+	"github.com/twmb/franz-go/pkg/kgo"
+)
+
+const (
+	swob         = "20261217014955.382 https://dd1.weather.gc.ca/ 20261217/WXO-DD/observations/swob-ml/20261217/TEST/2026-12-17-0149-TEST-AUTO-minute-swob.xml"
+	swobRoute    = "v02.post.20261217.WXO-DD.observations.swob-ml.20261217.TEST"
+	warning      = "20261217014955.382 https://dd2.weather.gc.ca/ 20261217/WXO-DD/alerts/cap/20261217/LAND/01/T_WWCN11_C_CWTO_202612170149_0000000001.cap"
+	warningRoute = "v02.post.20261217.WXO-DD.alerts.cap.20261217.LAND.01"
+)
+
+type counters map[string]any
+
+func (m counters) Add(k string, v int64) { m[k] = m.Get(k) + float64(v) }
+func (m counters) Set(k string, v any)   { m[k] = v }
+func (m counters) Get(k string) float64  { v, _ := m[k].(float64); return v }
+
+func TestRoutesAndSourceTime(t *testing.T) {
+	recv := time.Date(2026, 12, 17, 1, 50, 0, 0, time.UTC)
+	w := newWindow(2)
+	for _, tc := range []struct{ route, body, topic, key string }{
+		{swobRoute, swob, live.Obs, "TEST"},
+		{warningRoute, warning, live.Alerts, "CWTO"},
+	} {
+		d := amqp.Delivery{Body: []byte(tc.body), RoutingKey: tc.route, Headers: amqp.Table{"sum": []byte("d,900150983cd24fb0d6963f7d28e17f72"), "parts": "1,3,1,0,0"}}
+		r, dup, err := noticeRecord(d, recv, w)
+		if err != nil || dup || r.Topic != tc.topic || string(r.Key) != tc.key || string(r.Value) != tc.body || r.Timestamp.Format(time.RFC3339Nano) != "2026-12-17T01:49:55.382Z" {
+			t.Fatalf("record %+v dup %v err %v", r, dup, err)
+		}
+		d.Redelivered = true
+		r, dup, err = noticeRecord(d, recv, w)
+		if err != nil || !dup {
+			t.Fatalf("redelivery: %+v %v", r, err)
+		}
+		h := map[string]string{}
+		for _, v := range r.Headers {
+			h[v.Key] = string(v.Value)
+		}
+		if h["received_at"] != recv.Format(time.RFC3339Nano) || h["redelivered"] != "true" || h["duplicate"] != "true" || h["version"] != "v02" || h["sum"] == "" || h["relPath"] != strings.Fields(tc.body)[2] {
+			t.Fatalf("headers %v", h)
+		}
+	}
+}
+
+func TestRejectOtherProducts(t *testing.T) {
+	for _, tc := range []struct{ route, body string }{
+		{swobRoute, warning}, {warningRoute, swob},
+		{swobRoute, strings.Replace(swob, ".xml", ".grib2", 1)},
+		{warningRoute, strings.Replace(warning, "dd2.weather.gc.ca", "example.invalid", 1)},
+		{warningRoute, strings.Replace(warning, "alerts/cap", "radar/precip", 1)},
+		{warningRoute, strings.Replace(warning, ".cap", ".grib", 1)},
+		{warningRoute, strings.Replace(warning, "/LAND/", "/../", 1)},
+	} {
+		d := amqp.Delivery{Body: []byte(tc.body), RoutingKey: tc.route}
+		if _, _, err := noticeRecord(d, time.Now(), newWindow(4)); err == nil {
+			t.Fatalf("accepted %v", tc)
+		}
+	}
+}
+
+func TestWindowEviction(t *testing.T) {
+	w := newWindow(2)
+	a, b, c := [32]byte{1}, [32]byte{2}, [32]byte{3}
+	for _, k := range [][32]byte{a, b, b, c} {
+		w.remember(k)
+	}
+	if w.contains(a) || !w.contains(b) || !w.contains(c) || len(w.keys) != 2 {
+		t.Fatal("window did not retain last two distinct identities")
+	}
+}
+
+type fakeAMQP struct {
+	steps  []string
+	cancel context.CancelFunc
+}
+
+func (a *fakeAMQP) Ack(id uint64, multi bool) error {
+	if multi {
+		return errors.New("unsafe cumulative ACK")
+	}
+	a.steps = append(a.steps, fmt.Sprintf("ack%d", id))
+	if id == 1 {
+		a.cancel()
+	}
+	return nil
+}
+func (a *fakeAMQP) Reject(id uint64, requeue bool) error {
+	a.steps = append(a.steps, fmt.Sprintf("reject%d:%v", id, requeue))
+	return nil
+}
+func (a *fakeAMQP) Nack(uint64, bool, bool) error { return errors.New("unexpected nack") }
+
+type produceFunc func(context.Context, *kgo.Record, func(*kgo.Record, error))
+
+func (f produceFunc) Produce(ctx context.Context, r *kgo.Record, fn func(*kgo.Record, error)) {
+	f(ctx, r, fn)
+}
+
+// Different partitions can complete in the opposite order to delivery.
+func TestOutOfOrderAcks(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	a := &fakeAMQP{cancel: cancel}
+	c := make(chan amqp.Delivery, 3)
+	c <- amqp.Delivery{Body: []byte("bad"), Acknowledger: a, DeliveryTag: 3}
+	for i := 1; i <= 2; i++ {
+		c <- amqp.Delivery{Body: []byte(swob), RoutingKey: swobRoute, Acknowledger: a, DeliveryTag: uint64(i), Redelivered: i == 2}
+	}
+	m := counters{}
+	var finishFirst func()
+	p := produceFunc(func(ctx context.Context, r *kgo.Record, done func(*kgo.Record, error)) {
+		if finishFirst == nil {
+			finishFirst = func() { r.Offset = 1; done(r, nil) }
+			return
+		}
+		r.Offset = 2
+		done(r, nil)
+		finishFirst()
+	})
+	save := func(r *kgo.Record, at time.Time) error {
+		if at.IsZero() {
+			return errors.New("missing callback timestamp")
+		}
+		a.steps = append(a.steps, fmt.Sprintf("save%d", r.Offset))
+		return nil
+	}
+	err := forward(ctx, c, p, save, newWindow(2), m)
+	expected := []string{"reject3:false", "save2", "ack2", "save1", "ack1"}
+	if !errors.Is(err, context.Canceled) || !reflect.DeepEqual(a.steps, expected) || m.Get("duplicates") != 1 || m.Get("redelivered") != 1 || m.Get("forwarded") != 2 || m.Get("rejected") != 1 {
+		t.Fatalf("steps %v, err %v, counters %v", a.steps, err, m)
+	}
+}
+
+func TestFailedWriteStaysUnacked(t *testing.T) {
+	for _, cause := range []string{"producer", "receipt"} {
+		t.Run(cause, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			a := &fakeAMQP{cancel: cancel}
+			c := make(chan amqp.Delivery, 1)
+			c <- amqp.Delivery{Body: []byte(swob), RoutingKey: swobRoute, Acknowledger: a, DeliveryTag: 1}
+			p := produceFunc(func(ctx context.Context, r *kgo.Record, done func(*kgo.Record, error)) {
+				var err error
+				if cause == "producer" {
+					err = errors.New("injected producer failure")
+				}
+				done(r, err)
+			})
+			save := func(*kgo.Record, time.Time) error {
+				if cause == "producer" {
+					t.Fatal("recorded an unconfirmed write")
+				}
+				return errors.New("injected receipt failure")
+			}
+			err := forward(ctx, c, p, save, newWindow(2), counters{})
+			if err == nil || ctx.Err() != nil || len(a.steps) != 0 {
+				t.Fatalf("steps %v err %v", a.steps, err)
+			}
+		})
+	}
+}
+
+func TestExpiryRejection(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want time.Duration
+	}{
+		{errors.New("network failure"), maxExpiry},
+		{&amqp.Error{Code: 406, Reason: "invalid x-expires"}, 12 * time.Hour},
+		{&amqp.Error{Code: 406, Reason: "inequivalent arg 'x-expires'"}, maxExpiry},
+	} {
+		if v := nextExpiry(maxExpiry, tc.err); v != tc.want {
+			t.Fatalf("expiry %v", v)
+		}
+	}
+}
+
+func TestReconnectLogsNoTransportData(t *testing.T) {
+	private := "sensitive-placeholder"
+	for _, err := range []error{errors.New(private), &amqp.Error{Code: 406, Reason: private}, fmt.Errorf("%s: %w", private, errProduce)} {
+		if strings.Contains(failureKind(err), private) {
+			t.Fatal("unsafe reconnect reason")
+		}
+	}
+}

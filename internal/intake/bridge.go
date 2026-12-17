@@ -3,6 +3,7 @@ package intake
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"strings"
 	"time"
@@ -52,7 +53,15 @@ func nextExpiry(expiry time.Duration, err error) time.Duration {
 // Bridge uses exactly one connection and one exclusive consumer for both
 // notification types. A disconnect closes the old socket before the next dial.
 func Bridge(ctx context.Context) error {
+	lock, err := singleton("bridge")
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
 	m := live.NewMeter("bridge")
+	for _, k := range []string{"reconnects", "duplicates", "redelivered", "received", "forwarded", "rejected", "queue_expires_ms"} {
+		m.Add(k, 0)
+	}
 	defer m.Flush()
 	m.Set("connections", 0)
 	m.Set("connected", false)
@@ -63,6 +72,10 @@ func Bridge(ctx context.Context) error {
 	defer p.Close()
 	recent := newWindow(65536)
 	expiry := maxExpiry
+	// Repeat the accepted declaration on restart, including a prior fallback.
+	if prior := time.Duration(m.Get("queue_expires_ms")) * time.Millisecond; prior >= 5*time.Minute && prior <= maxExpiry {
+		expiry = prior
+	}
 	backoff := time.Second
 	for ctx.Err() == nil {
 		start := time.Now()
@@ -74,7 +87,7 @@ func Bridge(ctx context.Context) error {
 			backoff = time.Second
 		}
 		// Keep upstream details, queue identifiers and client errors private.
-		log.Printf("bridge disconnected (%T), retrying in %s", err, backoff)
+		log.Printf("bridge disconnected (%s), retrying in %s", failureKind(err), backoff)
 		if wait(ctx, backoff) != nil {
 			break
 		}
@@ -82,6 +95,24 @@ func Bridge(ctx context.Context) error {
 		backoff = min(time.Minute, 2*backoff)
 	}
 	return ctx.Err()
+}
+
+// Never log URIs, headers or raw authentication/transport error strings.
+func failureKind(err error) string {
+	var rejected *amqp.Error
+	if errors.As(err, &rejected) {
+		return fmt.Sprintf("AMQP code %d", rejected.Code)
+	}
+	switch {
+	case errors.Is(err, errProduce):
+		return "Kafka notification write"
+	case errors.Is(err, errReceipt):
+		return "acknowledgement receipt"
+	case errors.Is(err, errClosed):
+		return "AMQP delivery channel closed"
+	default:
+		return fmt.Sprintf("%T", err)
+	}
 }
 
 func subscribe(ctx context.Context, p asyncProducer, m meter, recent *window, expiry *time.Duration) error {

@@ -7,10 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"os"
-	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
 	"datamart-relay/internal/live"
@@ -103,7 +100,7 @@ func (d *downloader) handle(ctx context.Context, p capSink, r *kgo.Record) error
 	if err != nil {
 		return d.failed(ctx, p, r, "invalid-notice")
 	}
-	id := sha256.Sum256([]byte(n.Sum))
+	id := sha256.Sum256([]byte(n.URL + "\x00" + n.Sum))
 	if d.recent.contains(id) {
 		d.m.Add("duplicates", 1)
 		return p.CommitRecords(ctx, r)
@@ -153,14 +150,14 @@ func (d *downloader) handle(ctx context.Context, p capSink, r *kgo.Record) error
 // Fetcher is one serial consumer for all alert partitions. The shared data
 // volume also guards against starting a second downloader during a rollout.
 func Fetcher(ctx context.Context) error {
-	m := live.NewMeter("fetcher")
-	lock, err := os.OpenFile(filepath.Join(live.Dir(), "fetcher.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	lock, err := singleton("fetcher")
 	if err != nil {
 		return err
 	}
 	defer lock.Close()
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		return errors.New("fetcher lock unavailable")
+	m := live.NewMeter("fetcher")
+	for _, k := range []string{"downloads", "verified", "failed", "duplicates", "download_errors", "min_interval_ms"} {
+		m.Add(k, 0)
 	}
 	m.Set("user_agent", source.UserAgent)
 	m.Set("cooldown_ms", cooldown.Milliseconds())
