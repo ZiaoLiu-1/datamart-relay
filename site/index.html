@@ -17,8 +17,8 @@
   <link rel="preload" href="./fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
-  <link rel="stylesheet" href="./live.css?v=8d6748897e3a">
-  <script type="module" src="./live.js?v=c6735a5cc229"></script>
+  <link rel="stylesheet" href="./live.css?v=dd43142a357c">
+  <script type="module" src="./live.js?v=7c5473532351"></script>
   <script defer src="./replay.js?v=f98a844d5ea5"></script>
 </head>
 <body id="top">
@@ -29,6 +29,7 @@
       <a href="#live">Live</a>
       <a href="#feed">Stream</a>
       <a href="#lab">Lab</a>
+      <a href="https://github.com/ZiaoLiu-1/datamart-relay">GitHub</a>
       <a class="author" href="https://ziaoliu.io/">Ziao Liu <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
@@ -69,11 +70,11 @@
         </div>
         <dl id="hop-details" class="readings"></dl>
       </div>
-      <p class="fine flow-note">Select a stage to inspect it. Rates cover the last minute. Both notification topics feed the API directly. Only alerts pass through the fetcher and materializer. A dash means no measurement is available.</p>
+      <p class="fine flow-note">Select a stage to inspect it. Rates cover the last minute. Both notification topics feed the API directly. Only alerts pass through the fetcher and materializer. Requeued notices are excluded from latency percentiles. A dash means no measurement is available.</p>
       <div class="live-details">
         <details id="partitions">
           <summary>Topic offsets and consumer lag</summary>
-          <p class="fine">End offsets mark the next write position. Lag counts offsets from the reader’s position to the end. For the compacted active topic, transaction markers and skipped offsets make that distance misleading, so we omit it.</p>
+          <p class="fine">End offsets mark the next write position. Lag counts offsets from the reader’s position to the end. Lag is omitted for compacted state and manual quarantine recovery. Transaction markers can occupy offsets without adding notifications.</p>
           <p class="fine" id="offset-time"></p>
           <div class="topic-grid" id="topic-grid"></div>
         </details>

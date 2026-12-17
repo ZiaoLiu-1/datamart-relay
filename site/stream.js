@@ -101,7 +101,7 @@ export function parseNotice(value, eventID) {
   return {
     id, partition: e.partition, offset: e.offset, kind: e.kind,
     key: typeof e.key === "string" ? e.key.slice(0, 100) : "",
-    duplicate: Boolean(e.duplicate), redelivered: Boolean(e.redelivered),
+    requeued: Boolean(e.requeued_from), duplicate: Boolean(e.duplicate), redelivered: Boolean(e.redelivered),
     published: timestamp(e.published_at), received: timestamp(e.received_at),
     acked: timestamp(e.acked_at), api: timestamp(e.api_at)
   };

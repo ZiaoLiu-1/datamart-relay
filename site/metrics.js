@@ -34,16 +34,16 @@ function age(then, now) {
   return age < 1 ? "Just now" : duration(age) + " ago";
 }
 
-const topics = ["dd.notify.alerts", "dd.notify.obs", "alerts.cap", "alerts.active"];
+const topics = ["dd.notify.alerts", "dd.notify.obs", "alerts.cap", "alerts.active", "dd.notify.quarantine"];
 const paths = [
   ["ECCC AMQPS", "MSC Datamart · AMQPS",
     "Datamart announces new weather files. A single encrypted connection listens for surface observations and alerts. The rate counts notifications received by this relay.",
     "M21 24a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M17 17a10 10 0 0 0 0 14 M31 17a10 10 0 0 1 0 14 M12 12a17 17 0 0 0 0 24 M36 12a17 17 0 0 1 0 24 M24 27v15 M18 42h12"],
   ["Go bridge", "Forward and acknowledge",
-    "The bridge waits for Kafka to confirm each write before acknowledging it to the source. A disconnect between those two steps can cause a repeat.",
+    "Alerts and observations have separate queues. The bridge acknowledges a delivery only after Kafka confirms the write. Invalid notices up to 64 KiB go to quarantine for manual recovery.",
     "M3 31h42 M12 39V10 M36 39V10 M8 39h8 M32 39h8 M3 23q5 0 9-12q12 26 24 0q4 12 9 12 M19 22v9 M29 22v9 M24 24v7"],
   ["Confluent Cloud", "Kafka topics",
-    "Two topics retain notifications. The fetcher stores alert files in alerts.cap. The materializer publishes the current state to alerts.active. Each partition has its own sequence of offsets.",
+    "Two topics retain valid notices. A third holds quarantined messages for 30 days. The fetcher stores alert files in alerts.cap. The materializer publishes the current state to alerts.active. Each partition has its own sequence of offsets.",
     "M12 33a9 9 0 0 1-2-17a13 13 0 0 1 25 0a9 9 0 0 1 1 18 M15 27a9 3 0 1 0 18 0a9 3 0 1 0-18 0 M15 27v12c0 4 18 4 18 0V27 M15 33c0 4 18 4 18 0"],
   ["CAP fetcher", "Verify the alert file",
     "The fetcher reads alert notifications, downloads the referenced CAP files and verifies their contents. Observation files stay on the source server. Timing covers the last 256 successful downloads through the Kafka write, or fewer since startup.",
@@ -136,6 +136,7 @@ function stageData() {
   const t = status?.kafka_ok === false ? {} : status?.topics || {};
   const latest = list => Math.max(...list.map(x => Date.parse(x)).filter(Number.isFinite), 0);
   const newest = latest((status?.recent || []).map(e => e.published_at));
+  const d = b.deployment || {}, q = b.queues || {};
   const alertTopic = t?.["dd.notify.alerts"];
   const cap = t?.["alerts.cap"];
   const active = t?.["alerts.active"];
@@ -145,11 +146,15 @@ function stageData() {
   return [
     [r.received,newest,percentile("source_bridge"),[
       ["Last source publication", last(newest)], ["AMQPS connections", count(b.connections)],
-      ["Accepted queue expiry", duration(b.queue_expires_ms / 1000)], ...latencyPairs("source_bridge")]],
+      ["Alert queue · received / forwarded", count(q.alerts?.received) + " / " + count(q.alerts?.forwarded)],
+      ["Obs. queue · received / forwarded", count(q.obs?.received) + " / " + count(q.obs?.forwarded)],
+      ["Accepted idle expiry · alerts / obs.", duration(q.alerts?.queue_expires_ms / 1000) + " / " + duration(q.obs?.queue_expires_ms / 1000)], ...latencyPairs("source_bridge")]],
     [r.forwarded,Date.parse(b.last_at),percentile("bridge_kafka"),[
-      ["Received / forwarded", count(b.received) + " / " + count(b.forwarded)],
-      ["Reconnects", count(b.reconnects)], ["Duplicates / redeliveries", count(b.duplicates) + " / " + count(b.redelivered)],
-      ["Rejected", count(b.rejected)], ["Latest API cursor",status?.recent?.[0]?.id || dash], ...latencyPairs("bridge_kafka")]],
+      ["Since deployment",last(Date.parse(d.started_at))],
+      ["Reconnects",count(d.reconnects)], ["Redeliveries",count(d.redelivered)],
+      ["Duplicates",count(d.duplicates)], ["Quarantined",count(d.quarantined)],
+      ["Requeued",count(d.requeued)], ["Dropped over 64 KiB",count(d.oversized)],
+      ...latencyPairs("bridge_kafka")]],
     [r.forwarded,Date.parse(b.last_at),"Kafka writes",[
       ["Cluster", [v.cluster, v.region].filter(Boolean).join(" · ") || dash],
       ...topics.map(name => [name + " · end", offsets(t?.[name])]), ["Obs. / alert lag",lag(t["dd.notify.obs"])+" / "+lag(alertTopic)], ...latencyPairs("bridge_kafka")]],
@@ -253,7 +258,13 @@ export function showStatus(data) {
   const c = status?.clock || {};
   const b = status?.bridge || {};
   showPairs(byId("runtime-data"),[
-    ["AMQPS connections", count(b.connections)],["Requested queue expiry",duration(b.queue_expires_ms/1000)],
+    ["AMQPS connections", count(b.connections)],["Queue idle expiry · alerts / obs.",duration(b.queues?.alerts?.queue_expires_ms/1000)+" / "+duration(b.queues?.obs?.queue_expires_ms/1000)],
+    ...["alerts","obs"].flatMap(role => {
+      const q = b.queues?.[role];
+      return [[role === "alerts" ? "Alerts" : "Observations", q?.queue_name],
+        ["Last forwarded", last(Date.parse(q?.last_at))],
+        ["Prefetch / in-flight limit",count(q?.prefetch) + " / " + count(q?.in_flight_limit)]];
+    }),
     ["NTP synchronized",typeof c.synchronized === "boolean" ? (c.synchronized ? "Yes" : "No") : dash],
     ["Clock checked",last(Date.parse(c.checked_at))], ["Service started",last(Date.parse(status?.started))],
     ["API snapshot",last(Date.parse(status?.now))], ["Cluster",v.cluster], ["Region",v.region],
@@ -298,7 +309,7 @@ export function showDaily(days) {
     detail.open = open.has(d.date);
     const summary = node("summary",d.date);
     summary.append(node("span",count(d.obs) + " observations · " + count(d.alerts) + " alerts"));
-    const text = count(d.reconnects) + " reconnects · " + count(d.gaps) + " gaps · " + count(d.duplicates) + " duplicates";
+    const text = count(d.reconnects) + " reconnects · " + count(d.gaps) + " skipped offsets · " + count(d.duplicates) + " duplicates";
     const tables = node("div",undefined,"latency-grid");
     tables.append(...latencyTables(d.latency));
     detail.append(summary,node("p",text,"fine"),tables);

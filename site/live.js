@@ -1,6 +1,6 @@
-import {consume, parseNotice, sample} from "./stream.js?v=45a2a22a76bb";
+import {consume, parseNotice, sample} from "./stream.js?v=0b55bae90462";
 import {byId as $, setText, node, count, ms, dash, time, showStatus, showLatency,
-  showDaily, updateBrowser, clockNow} from "./metrics.js?v=b5d5048c528b";
+  showDaily, updateBrowser, clockNow} from "./metrics.js?v=5d71523a599a";
 
 const live = {queue: sample(), recent: [], rows: [], connected: false, cursor: "", last: 0};
 let playback = {queue: sample(), rows: []};
@@ -69,7 +69,7 @@ function follow() {
       if (remember(event.id)) {
         live.queue.offer(event);
         live.last = Date.now();
-        if (Number.isFinite(event.api)) {
+        if (!event.requeued && Number.isFinite(event.api)) {
           delivery.push(live.last - event.api);
           if (delivery.length > 256) delivery.shift();
         }
@@ -109,6 +109,7 @@ function eventRow(event, history) {
   const identity = field(row,"Notification");
   identity.append(node("strong", event.kind === "obs" ? "Observation" : "Alert"));
   if (event.key) identity.append(node("small",event.key));
+  if (event.requeued) identity.append(node("small","Requeued","flag"));
   if (event.redelivered || event.duplicate) {
     identity.append(node("small",event.redelivered ? "Redelivered" : "Duplicate","flag"));
   }
