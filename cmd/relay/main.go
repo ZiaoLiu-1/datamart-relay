@@ -41,7 +41,7 @@ func credentials() error {
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.LUTC)
-	if len(os.Args) != 2 {
+	if len(os.Args) != 2 && !(len(os.Args) == 3 && os.Args[1] == "requeue" && os.Args[2] == "--dry-run") {
 		os.Exit(2)
 	}
 	role := os.Args[1]
@@ -57,8 +57,15 @@ func main() {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
+	if role == "requeue" {
+		if err := intake.Requeue(ctx, len(os.Args) == 3); err != nil {
+			log.Printf("requeue stopped (%T)", err)
+			os.Exit(1)
+		}
+		return
+	}
 	m := live.NewMeter(role)
-	m.Set("commit", commit)
+	m.BeginDeployment(commit)
 	log.Printf("starting %s commit=%s", role, commit)
 	var err error
 	switch role {

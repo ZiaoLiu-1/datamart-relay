@@ -119,3 +119,18 @@ func Ack(r *kgo.Record, at time.Time) error {
 	_, err := fmt.Fprintf(receipt.file, "%s-%d:%d %d\n", r.Topic, r.Partition, r.Offset, at.UnixNano())
 	return err
 }
+
+// Keep the lifetime counters for daily rollups. A process restart during
+// the same release must not move the deployment baseline.
+func (m *Meter) BeginDeployment(commit string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.fields["deployment_commit"] != commit {
+		m.fields["deployment_commit"] = commit
+		m.fields["deployment_started_at"] = time.Now().UTC()
+		for _, key := range []string{"reconnects", "redelivered", "duplicates", "quarantined", "oversized", "requeued"} {
+			m.fields["base_"+key] = number(m.fields[key])
+		}
+	}
+	m.fields["commit"] = commit
+}

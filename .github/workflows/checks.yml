@@ -26,7 +26,7 @@ jobs:
           timeout 90 sh -c 'until docker compose exec -T k1 /opt/kafka/bin/kafka-metadata-quorum.sh --bootstrap-server k1:9092 describe --status > /dev/null 2>&1; do sleep 2; done'
       - name: Check offsets, transactions, redelivery and dead-letter routing
         run: |
-          RELAY_TEST_BROKERS=127.0.0.1:19092 go test -race -count=1 -p 1 ./...
+          RELAY_TEST_AMQP=amqp://127.0.0.1:15673/ RELAY_TEST_BROKERS=127.0.0.1:19092 go test -race -count=1 -p 1 ./...
           go run ./cmd/boundary
           go run ./cmd/sharelab
       - name: Stop the disposable CI stack
