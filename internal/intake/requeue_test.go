@@ -162,6 +162,22 @@ func TestKafkaRequeue(t *testing.T) {
 		}
 		return [3]int64{v[q.input][0].Offset, v[q.obs][0].Offset, v[q.alerts][0].Offset}
 	}
+	// EndTxn can return before every leader has appended its marker.
+	// Wait for the fixture to be stable before freezing the next run.
+	stableAt := func(want [3]int64) [3]int64 {
+		t.Helper()
+		deadline := time.Now().Add(15 * time.Second)
+		for {
+			got := ends(true)
+			if got == want {
+				return got
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("stable ends %v, want %v", got, want)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
 	run := func(dry bool) requeueSummary {
 		t.Helper()
 		s, err := q.run(ctx, dry, nil)
@@ -222,7 +238,7 @@ func TestKafkaRequeue(t *testing.T) {
 	if s := run(false); s.Processed != 2 || s.Transactions != 1 || s.Obs != 1 || s.Alerts != 1 || group() != 2 {
 		t.Fatal("recovery did not commit exactly the original inputs")
 	}
-	before := ends(false)
+	before := stableAt([3]int64{2, 4, 4})
 	if s := run(false); s.Processed != 0 || group() != 2 || ends(false) != before {
 		t.Fatal("same-group rerun produced new writes")
 	}
@@ -256,6 +272,7 @@ func TestKafkaRequeue(t *testing.T) {
 	if err := ghost.EndTransaction(ctx, kgo.TryAbort); err != nil {
 		t.Fatal(err)
 	}
+	stableAt([3]int64{4, 4, 4})
 	if s := run(false); s.Processed != 0 || s.Controls != 1 || group() != 4 {
 		t.Fatal("marker-only tail mishandled")
 	}
@@ -273,7 +290,7 @@ func TestKafkaRequeue(t *testing.T) {
 		if s.Processed != 1 || s.Retried != 1 || s.Transactions != 1 || s.End != frozen[0] || group() != s.End {
 			t.Fatal("a run consumed its own output")
 		}
-		after := ends(false)
+		after := stableAt([3]int64{s.End + 2, before[1], before[2]})
 		if after[0] != s.End+2 || after[1] != before[1] || after[2] != before[2] {
 			t.Fatal("unexpected retry destinations")
 		}
@@ -310,6 +327,7 @@ func TestKafkaRequeue(t *testing.T) {
 	if err != nil || s.End != frozen || group() != frozen || s.Retried != 1 || s.Obs != 34 || s.Alerts != 0 || s.Transactions != 2 {
 		t.Fatalf("mixed batch crossed the frozen end: %+v, %v", s, err)
 	}
+	stableAt([3]int64{frozen + 3, before[1] + 34 + 2, before[2]})
 	seen := map[string]bool{}
 	for _, r := range readRequeueLog(t, ctx, q.obs, ends(false)[1]) {
 		id := requeueHeader(r, "requeued_from")
