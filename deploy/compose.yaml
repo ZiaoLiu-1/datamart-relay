@@ -1,0 +1,40 @@
+name: datamart-relay-live
+x-relay: &relay
+  image: alpine@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b
+  pull_policy: missing
+  restart: unless-stopped
+  user: "1001:1001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  stop_grace_period: 30s
+  entrypoint: [/relay]
+  volumes:
+    - ./relay:/relay:ro
+    - ./data:/data
+    - ./.env:/run/secrets/relay:ro
+    - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+  healthcheck:
+    test: ["CMD", "/relay", "health"]
+    interval: 10s
+    timeout: 3s
+    retries: 3
+    start_period: 15s
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "4"
+services:
+  bridge:
+    <<: *relay
+    command: [bridge]
+    environment: {ROLE: bridge, RELAY_DATA: /data}
+  fetcher:
+    <<: *relay
+    command: [fetcher]
+    environment: {ROLE: fetcher, RELAY_DATA: /data}
+  materializer:
+    <<: *relay
+    command: [materializer]
+    environment: {ROLE: materializer, RELAY_DATA: /data}

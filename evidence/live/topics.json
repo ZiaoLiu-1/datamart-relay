@@ -1,0 +1,26 @@
+[
+  {
+    "name": "alerts.active",
+    "is_internal": false,
+    "replication_factor": 3,
+    "partition_count": 3
+  },
+  {
+    "name": "alerts.cap",
+    "is_internal": false,
+    "replication_factor": 3,
+    "partition_count": 3
+  },
+  {
+    "name": "dd.notify.alerts",
+    "is_internal": false,
+    "replication_factor": 3,
+    "partition_count": 3
+  },
+  {
+    "name": "dd.notify.obs",
+    "is_internal": false,
+    "replication_factor": 3,
+    "partition_count": 6
+  }
+]

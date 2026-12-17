@@ -1,0 +1,80 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"datamart-relay/internal/intake"
+	"datamart-relay/internal/live"
+	"datamart-relay/internal/material"
+)
+
+var commit = "local"
+
+func credentials() error {
+	if os.Getenv("RELAY_TEST_BROKERS") != "" {
+		return nil
+	}
+	b, err := os.ReadFile("/run/secrets/relay")
+	if err != nil {
+		return err
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		k, v, _ := strings.Cut(strings.TrimSpace(line), "=")
+		if strings.HasPrefix(k, "KAFKA_") {
+			_ = os.Setenv(k, v)
+		}
+	}
+	if os.Getenv("KAFKA_CLUSTER") != "BASIC" || os.Getenv("KAFKA_KEY") == "" || os.Getenv("KAFKA_SECRET") == "" || os.Getenv("KAFKA_BOOTSTRAP") == "" {
+		return errors.New("invalid Basic configuration")
+	}
+	return nil
+}
+
+func main() {
+	log.SetFlags(log.LstdFlags | log.LUTC)
+	if len(os.Args) != 2 {
+		os.Exit(2)
+	}
+	role := os.Args[1]
+	if role == "health" {
+		p, err := os.Stat(filepath.Join(live.Dir(), os.Getenv("ROLE")+".json"))
+		if err != nil || time.Since(p.ModTime()) > 10*time.Second {
+			os.Exit(1)
+		}
+		return
+	}
+	if err := credentials(); err != nil {
+		log.Fatal("configuration unavailable")
+	}
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer cancel()
+	m := live.NewMeter(role)
+	m.Set("commit", commit)
+	log.Printf("starting %s commit=%s", role, commit)
+	var err error
+	switch role {
+	case "bridge":
+		err = intake.Bridge(ctx)
+	case "fetcher":
+		err = intake.Fetcher(ctx)
+	case "materializer":
+		err = material.Run(ctx)
+	default:
+		os.Exit(2)
+	}
+	m.Flush()
+	if ctx.Err() == nil && err != nil {
+		// Avoid emitting transport responses, configuration or credentials.
+		log.Printf("%s stopped (%T)", role, err)
+		time.Sleep(5 * time.Second)
+		os.Exit(1)
+	}
+}
