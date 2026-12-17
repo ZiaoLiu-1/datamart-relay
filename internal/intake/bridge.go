@@ -156,6 +156,7 @@ func subscribe(ctx context.Context, p asyncProducer, m meter, recent *window, ex
 		return err
 	}
 	m.Set("connected", true)
+	m.Set("produce_error", nil)
 	log.Printf("bridge subscribed to CAP and SWOB, one AMQPS connection, accepted x-expires=%dms", expiry.Milliseconds())
 	return forward(ctx, deliveries, p, live.Ack, recent, m)
 }

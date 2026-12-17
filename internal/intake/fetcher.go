@@ -18,6 +18,7 @@ import (
 const cooldown = 2100 * time.Millisecond
 
 type downloader struct {
+	successful live.Durations
 	m          meter
 	recent     *window
 	get        func(context.Context, source.Notice) ([]byte, error)
@@ -149,7 +150,9 @@ func (d *downloader) handle(ctx context.Context, p capSink, r *kgo.Record) error
 	}
 	d.recent.remember(id)
 	d.m.Add("verified", 1)
-	d.m.Set("last_at", d.now().UTC())
+	completed := d.now()
+	d.m.Set("last_at", completed.UTC())
+	d.m.Set("fetch_ms", d.successful.Add(completed.Sub(d.last)))
 	// A restart here can redeliver a CAP document. Materialization must
 	// tolerate the same CAP identity at multiple Kafka offsets.
 	return p.CommitRecords(ctx, r)

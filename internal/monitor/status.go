@@ -124,6 +124,9 @@ func (s *server) status() object {
 		t, _ := time.Parse(time.RFC3339Nano, hb)
 		ok := now.Sub(t) < 6*time.Second
 		o["online"] = ok
+		if role == "bridge" && o["connected"] == true {
+			o["produce_error"] = nil
+		}
 		if role == "bridge" && !ok {
 			o["connections"] = 0
 			o["connected"] = false

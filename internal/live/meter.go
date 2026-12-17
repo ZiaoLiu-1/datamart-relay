@@ -49,6 +49,15 @@ func NewMeter(role string) *Meter {
 		return old.(*Meter)
 	}
 	m.Set("started", time.Now().UTC())
+	m.Set("starts", m.Get("starts")+1)
+	if role == "materializer" {
+		m.Set("commit_ms", nil)
+		m.Add("writes", 0)
+		m.Add("processed", 0)
+	}
+	if role == "fetcher" {
+		m.Set("fetch_ms", nil)
+	}
 	go func() {
 		for range time.Tick(time.Second) {
 			m.Flush()

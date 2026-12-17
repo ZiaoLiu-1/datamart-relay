@@ -2,6 +2,7 @@ package material
 
 import (
 	"context"
+	"datamart-relay/internal/live"
 	"errors"
 	"fmt"
 	"time"
@@ -12,6 +13,7 @@ import (
 // One reader owns all CAP partitions. A rebalance or uncertain commit is a
 // hard boundary. Exit, discard the speculative state and restore on restart.
 func (w *writer) transactionLoop(ctx context.Context, tx *kgo.GroupTransactSession) error {
+	var committedBatches live.Durations
 	for ctx.Err() == nil {
 		inputs, outputs, err := w.batch(ctx, tx.PollRecords)
 		if err != nil {
@@ -31,6 +33,7 @@ func (w *writer) transactionLoop(ctx context.Context, tx *kgo.GroupTransactSessi
 
 		// End(TryCommit) includes the offsets of exactly the polled inputs.
 		// Idle expiry ticks can also produce tombstones without fresh input.
+		begin := time.Now()
 		if err = tx.Begin(); err != nil {
 			return err
 		}
@@ -47,6 +50,7 @@ func (w *writer) transactionLoop(ctx context.Context, tx *kgo.GroupTransactSessi
 		if !committed {
 			return errors.New("materializer transaction aborted; reload state")
 		}
+		w.meter.Set("commit_ms", committedBatches.Add(time.Since(begin)))
 		w.recordCommit(inputs, outputs)
 	}
 	return ctx.Err()
