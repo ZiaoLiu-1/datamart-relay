@@ -46,16 +46,16 @@ const paths = [
     "Two topics retain notifications. The fetcher stores alert files in alerts.cap. The materializer publishes the current state to alerts.active. Each partition has its own sequence of offsets.",
     "M12 33a9 9 0 0 1-2-17a13 13 0 0 1 25 0a9 9 0 0 1 1 18 M15 27a9 3 0 1 0 18 0a9 3 0 1 0-18 0 M15 27v12c0 4 18 4 18 0V27 M15 33c0 4 18 4 18 0"],
   ["CAP fetcher", "Verify the alert file",
-    "The fetcher reads alert notifications, downloads the referenced CAP files and verifies their contents. Observation files stay on the source server.",
+    "The fetcher reads alert notifications, downloads the referenced CAP files and verifies their contents. Observation files stay on the source server. Timing covers the last 256 successful downloads through the Kafka write, or fewer since startup.",
     "M26 5H10v38h28V17L26 5v12h12 M24 21v13 M18 28l6 6 6-6"],
   ["Materializer", "Rebuild active alerts",
-    "Updates supersede earlier messages. Cancellations withdraw them. The materializer tracks references and expiry times and restores state from the compacted Kafka topic.",
+    "Updates supersede earlier messages. Cancellations withdraw them. The materializer tracks references and expiry times and restores state from the compacted Kafka topic. Timing covers up to 256 recent transactions from begin to commit.",
     "M4 15l20-10 20 10-20 10-20-10Z M4 24l20 10 20-10 M4 33l20 10 20-10"],
   ["API", "Read from Kafka",
     "The read-only API sends notification metadata over one server-sent event stream. It also exposes the current alert list, latency samples and consumer positions.",
     "M18 7h-2q-5 0-5 5v6q0 6-6 6q6 0 6 6v6q0 5 5 5h2 M30 7h2q5 0 5 5v6q0 6 6 6q-6 0-6 6v6q0 5-5 5h-2 M19 24h10 M25 20l4 4-4 4"],
   ["Browser", "Follow the stream",
-    "This tab receives notices as they arrive. The list shows a sample during bursts. After a reconnect the browser requests the next event using its last stream ID.",
+    "This tab receives notices as they arrive. The list shows a sample during bursts. After a reconnect the browser requests the next event using its last stream ID. Timing compares the browser clock with API reads for up to 256 recent notices and includes clock differences.",
     "M4 8h40v27H4Z M4 15h40 M9 11.5h.3 M13 11.5h.3 M10 26h7l3-7 6 12 3-5h9 M24 35v6 M16 41h16"]
 ];
 const iconNS = "http://www.w3.org/2000/svg";
@@ -145,28 +145,28 @@ function stageData() {
   return [
     [r.received,newest,percentile("source_bridge"),[
       ["Last source publication", last(newest)], ["AMQPS connections", count(b.connections)],
-      ["Requested expiry", duration(b.queue_expires_ms / 1000)], ...latencyPairs("source_bridge")]],
+      ["Accepted queue expiry", duration(b.queue_expires_ms / 1000)], ...latencyPairs("source_bridge")]],
     [r.forwarded,Date.parse(b.last_at),percentile("bridge_kafka"),[
       ["Received / forwarded", count(b.received) + " / " + count(b.forwarded)],
       ["Reconnects", count(b.reconnects)], ["Duplicates / redeliveries", count(b.duplicates) + " / " + count(b.redelivered)],
-      ["Rejected", count(b.rejected)], ...latencyPairs("bridge_kafka")]],
+      ["Rejected", count(b.rejected)], ["Latest API cursor",status?.recent?.[0]?.id || dash], ...latencyPairs("bridge_kafka")]],
     [r.forwarded,Date.parse(b.last_at),"Kafka writes",[
       ["Cluster", [v.cluster, v.region].filter(Boolean).join(" · ") || dash],
-      ...topics.map(name => [name + " · end", offsets(t?.[name])])]],
+      ...topics.map(name => [name + " · end", offsets(t?.[name])]), ["Obs. / alert lag",lag(t["dd.notify.obs"])+" / "+lag(alertTopic)], ...latencyPairs("bridge_kafka")]],
     [r.verified,Date.parse(f.last_at),"Lag " + lag(alertTopic),[
       ["Downloads",count(f.downloads)], ["Verified / failed", count(f.verified) + " / " + count(f.failed)],
-      ["Shortest interval",ms(f.min_interval_ms > 0 ? f.min_interval_ms : null)], ["Alert end offsets",offsets(alertTopic)], ["Fetcher lag",lag(alertTopic)]]],
+      ["Shortest interval",ms(f.min_interval_ms > 0 ? f.min_interval_ms : null)], ["Alert end offsets",offsets(alertTopic)], ["Fetcher lag",lag(alertTopic)],["Fetch + write P50/95/99",quantiles(f.fetch_ms)],["Successful samples",count(f.fetch_ms?.n || 0)],["Deferred notices",count(f.deferred)]]],
     [r.processed,Date.parse(m.last_at),"Lag " + lag(cap),[
       ["Processed / written",count(m.processed) + " / " + count(m.writes)], ["Write mode",m.mode],
       ["Restored from",m.restore_source], ["Records restored",count(m.restored)], ["CAP end offsets", offsets(cap)],
-      ["Active end offsets", offsets(active)], ["Group lag",lag(cap)]]],
+      ["Active end offsets", offsets(active)], ["Group lag",lag(cap)], ["Transaction P50/95/99",quantiles(m.commit_ms)],["Committed batches",count(m.commit_ms?.n || 0)]]],
     [r.read,Date.parse(a.last_at),percentile("kafka_api"),[
       ["Notifications read",count(a.read)], ["Connected clients",count(a.clients)],
       ["Obs. end offsets",offsets(t["dd.notify.obs"])], ["Obs. reader lag",lag(t["dd.notify.obs"])], ...latencyPairs("kafka_api")]],
     [browser.rate,browser.last,browser.connected ? "SSE connected" : "SSE offline",[
       ["Notices received in tab",count(browser.count)], ["Shown in last batch",count(browser.shown)],
       ["Last event ID",browser.lastID || dash], ["Last received",last(browser.last ? browser.last-serverSkew : 0)],
-      ["Display limit","5 per second"]]]
+      ["Display limit","5 per second"],["API to tab P50/95/99",quantiles(browser.latency)],["Notices measured",count(browser.latency?.n)],["Queued for display",count(browser.queued)]]]
   ];
 }
 function renderRoute() {

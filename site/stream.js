@@ -67,6 +67,7 @@ export function sample() {
   const queue = [];
   let total = 0;
   return {
+    get length() { return queue.length; },
     offer(e) {
       total++;
       queue.push(e);

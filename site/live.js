@@ -1,6 +1,6 @@
-import {consume, parseNotice, sample} from "./stream.js";
+import {consume, parseNotice, sample} from "./stream.js?v=45a2a22a76bb";
 import {byId as $, setText, node, count, ms, dash, time, showStatus, showLatency,
-  showDaily, updateBrowser, clockNow} from "./metrics.js";
+  showDaily, updateBrowser, clockNow} from "./metrics.js?v=b5d5048c528b";
 
 const live = {queue: sample(), recent: [], rows: [], connected: false, cursor: "", last: 0};
 let playback = {queue: sample(), rows: []};
@@ -10,6 +10,14 @@ let available = false;
 let closed = false;
 let channel, playbackRequest, reconnectAt = 0, attempt = 0;
 const arrivals = [];
+const delivery = [];
+function tabTiming() {
+  const sorted = delivery.slice().sort((a,b)=>a-b);
+  const n = sorted.length;
+  if (!n) return {n:0};
+  const q = p => sorted[Math.ceil(n*p)-1];
+  return {n,p50:q(.50),p95:q(.95),p99:q(.99)};
+}
 const seen = new Set();
 
 function health(id, label, state) {
@@ -61,6 +69,10 @@ function follow() {
       if (remember(event.id)) {
         live.queue.offer(event);
         live.last = Date.now();
+        if (Number.isFinite(event.api)) {
+          delivery.push(live.last - event.api);
+          if (delivery.length > 256) delivery.shift();
+        }
         const second = Math.floor(live.last / 1000);
         if (arrivals.at(-1)?.second === second) arrivals.at(-1).count++;
         else arrivals.push({second, count:1});
@@ -173,7 +185,7 @@ function tick() {
   while (arrivals.length && arrivals[0].second <= now - 60) arrivals.shift();
   updateBrowser({
     rate: live.connected ? arrivals.reduce((n,item)=>n+item.count,0) / 60 : null,
-    count: live.queue.total, connected: live.connected, lastID: live.cursor,
+    count: live.queue.total, connected: live.connected, lastID: live.cursor, latency: tabTiming(), queued: live.queue.length,
     last: live.last ? live.last + clockNow() - Date.now() : 0, shown
   });
 }
