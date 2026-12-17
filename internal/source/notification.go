@@ -15,6 +15,8 @@ import (
 	"time"
 )
 
+const UserAgent = "DatamartRelay/1.0 (+https://ziaoliu.io/pages/datamart-relay/)"
+
 var capPath = regexp.MustCompile(`^/[0-9]{8}/WXO-DD/alerts/cap/[0-9]{8}/[A-Z0-9]{4}/[0-9]{2}/[A-Za-z0-9_-]{1,192}\.cap$`)
 
 // Notice retains a public V02 file announcement without broker credentials,
@@ -35,25 +37,35 @@ func knownOrigin(origin string) bool {
 	return false
 }
 
-// ParseNotice only accepts the CAP subtree on an explicit list of HTTPS origins.
-// In particular it does not resolve arbitrary URLs from the announcement.
-func ParseNotice(body []byte, sum, parts string, receivedAt time.Time) (Notice, error) {
+// ParseV02 validates the timestamp and the exact HTTPS origin. Callers
+// must still restrict the relative path to the product being handled.
+func ParseV02(body []byte) (time.Time, string, string, error) {
 	if len(body) > 2048 {
-		return Notice{}, errors.New("oversized V02 notification")
+		return time.Time{}, "", "", errors.New("oversized V02 notification")
 	}
 	f := strings.Fields(string(body))
 	if len(f) != 3 {
-		return Notice{}, errors.New("expected a V02 triple")
+		return time.Time{}, "", "", errors.New("expected a V02 triple")
 	}
 	pub, err := time.Parse("20060102150405", f[0])
 	if err != nil {
-		return Notice{}, errors.New("invalid V02 publication time")
+		return time.Time{}, "", "", errors.New("invalid V02 publication time")
 	}
 	origin := strings.TrimSuffix(f[1], "/")
 	if !knownOrigin(origin) {
-		return Notice{}, errors.New("unexpected V02 origin")
+		return time.Time{}, "", "", errors.New("unexpected V02 origin")
 	}
 	path := "/" + strings.TrimPrefix(f[2], "/")
+	return pub, origin, path, nil
+}
+
+// ParseNotice only accepts the CAP subtree on an explicit list of HTTPS origins.
+// In particular it does not resolve arbitrary URLs from the announcement.
+func ParseNotice(body []byte, sum, parts string, receivedAt time.Time) (Notice, error) {
+	pub, origin, path, err := ParseV02(body)
+	if err != nil {
+		return Notice{}, err
+	}
 	if !capPath.MatchString(path) {
 		return Notice{}, errors.New("unexpected V02 CAP path")
 	}
@@ -99,7 +111,9 @@ func (n Notice) validateBody(b []byte) error {
 
 // Download accepts only a previously validated CAP URL and refuses redirects.
 func (n Notice) Download(ctx context.Context) ([]byte, error) {
-	return n.download(ctx, http.DefaultTransport)
+	// A new connection per bounded request prevents hidden retries of stale
+	// pooled connections. The live fetcher accounts for each attempt.
+	return n.download(ctx, &http.Transport{DisableKeepAlives: true})
 }
 
 func (n Notice) download(ctx context.Context, transport http.RoundTripper) ([]byte, error) {
@@ -112,7 +126,7 @@ func (n Notice) download(ctx context.Context, transport http.RoundTripper) ([]by
 		!capPath.MatchString(req.URL.Path) || n.URL != origin+req.URL.Path {
 		return nil, errors.New("blocked CAP URL")
 	}
-	req.Header.Set("User-Agent", "DatamartRelay/1.0 (+https://ziaoliu.io/pages/datamart-relay/)")
+	req.Header.Set("User-Agent", UserAgent)
 	client := &http.Client{Transport: transport, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
 	if err != nil {
