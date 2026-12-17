@@ -117,6 +117,14 @@ func (d *downloader) handle(ctx context.Context, p capSink, r *kgo.Record) error
 		d.m.Add("download_errors", 1)
 		d.next = d.next.Add(time.Second << attempt)
 	}
+	if errors.Is(err, source.ErrTransientDownload) || errors.Is(err, context.DeadlineExceeded) {
+		// Keep the offset uncommitted. After a cooldown the single consumer
+		// rejoins from the durable position. If the file later returns 404
+		// or 410 it takes the bounded permanent failure path below.
+		d.m.Add("deferred", 1)
+		log.Printf("CAP deferred partition=%d offset=%d reason=upstream-unavailable", r.Partition, r.Offset)
+		return source.ErrTransientDownload
+	}
 	if err != nil {
 		return d.failed(ctx, p, r, "download-or-checksum")
 	}
@@ -156,18 +164,32 @@ func Fetcher(ctx context.Context) error {
 	}
 	defer lock.Close()
 	m := live.NewMeter("fetcher")
-	for _, k := range []string{"downloads", "verified", "failed", "duplicates", "download_errors", "min_interval_ms"} {
+	for _, k := range []string{"downloads", "verified", "failed", "duplicates", "download_errors", "min_interval_ms", "deferred"} {
 		m.Add(k, 0)
 	}
 	m.Set("user_agent", source.UserAgent)
 	m.Set("cooldown_ms", cooldown.Milliseconds())
 	defer m.Flush()
+	d := newDownloader(m)
+	for ctx.Err() == nil {
+		err := d.consume(ctx)
+		if !errors.Is(err, source.ErrTransientDownload) {
+			return err
+		}
+		m.Set("retry_pending", true)
+		if err := wait(ctx, 30*time.Second); err != nil {
+			return err
+		}
+	}
+	return ctx.Err()
+}
+
+func (d *downloader) consume(ctx context.Context) error {
 	c, err := live.New(kgo.ConsumerGroup(live.FetchGroup), kgo.ConsumeTopics(live.Alerts), kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()), kgo.DisableAutoCommit(), kgo.BlockRebalanceOnPoll(), kgo.RecordDeliveryTimeout(45*time.Second))
 	if err != nil {
 		return err
 	}
 	defer c.CloseAllowingRebalance()
-	d := newDownloader(m)
 	for ctx.Err() == nil {
 		batch := c.PollRecords(ctx, 1)
 		if err := batch.Err(); err != nil {
@@ -175,8 +197,12 @@ func Fetcher(ctx context.Context) error {
 		}
 		for _, r := range batch.Records() {
 			if err := d.handle(ctx, c, r); err != nil {
+				if errors.Is(err, source.ErrTransientDownload) {
+					return err
+				}
 				return errors.New("CAP processing or commit interrupted")
 			}
+			d.m.Set("retry_pending", false)
 		}
 		c.AllowRebalance()
 	}

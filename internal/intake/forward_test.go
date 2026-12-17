@@ -220,3 +220,35 @@ func TestNestedSWOBStationIsNoticeOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestShutdownDrainsKafkaAndMarksUnknownOffice(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	m := counters{}
+	a := &fakeAMQP{cancel: cancel}
+	deliveries := make(chan amqp.Delivery, 3)
+	for i := 1; i <= 3; i++ {
+		deliveries <- amqp.Delivery{Body: []byte(strings.Replace(warning, "T_WWCN11", "OTHER", 1)), RoutingKey: warningRoute, Acknowledger: a, DeliveryTag: uint64(i)}
+	}
+	var finishFirst func()
+	p := produceFunc(func(pub context.Context, r *kgo.Record, done func(*kgo.Record, error)) {
+		if string(r.Key) != unknownOffice {
+			t.Fatal("group used as office")
+		}
+		if finishFirst == nil {
+			finishFirst = func() { done(r, pub.Err()) }
+			return
+		}
+		cancel()
+		done(r, errors.New("failed Kafka write"))
+		finishFirst()
+	})
+	save := func(*kgo.Record, time.Time) error {
+		a.steps = append(a.steps, "save")
+		return nil
+	}
+	err := forward(ctx, deliveries, p, save, newWindow(2), m)
+	if !errors.Is(err, context.Canceled) || !reflect.DeepEqual(a.steps, []string{"save", "ack1"}) || len(deliveries) != 1 || m.Get("office_unknown") != 2 || m.Get("forwarded") != 1 {
+		t.Fatalf("err=%v steps=%v counters=%v", err, a.steps, m)
+	}
+}

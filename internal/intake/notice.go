@@ -16,6 +16,8 @@ import (
 	"github.com/twmb/franz-go/pkg/kgo"
 )
 
+const unknownOffice = "unknown"
+
 var (
 	// SWOB may insert provider directories before the observation date,
 	// e.g. partners/<network>/<date>/<station>/<file>.xml. Keep the
@@ -95,6 +97,10 @@ func noticeRecord(d amqp.Delivery, now time.Time, recent *window) (*kgo.Record, 
 		topic, key = live.Alerts, fields[6]
 		if code := office.FindStringSubmatch(fields[8]); code != nil {
 			key = code[1]
+		}
+		if key == "LAND" || key == "WATR" {
+			// Product groups are not issuing offices. Keep the notice.
+			key = unknownOffice
 		}
 	}
 	// A broker route normally omits the filename. Validate the product

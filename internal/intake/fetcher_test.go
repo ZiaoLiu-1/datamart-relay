@@ -185,3 +185,32 @@ func TestOneProcessPerRole(t *testing.T) {
 		lock.Close()
 	}
 }
+
+func TestTemporaryFailurePreservesOffsetUntilRetry(t *testing.T) {
+	for _, failure := range []error{source.ErrTransientDownload, context.DeadlineExceeded} {
+		d, starts := fakeDownloader(t)
+		p := &sink{}
+		r := warningRecord(t)
+		get := d.get
+		d.get = func(ctx context.Context, n source.Notice) ([]byte, error) {
+			get(ctx, n)
+			return nil, failure
+		}
+		if err := d.handle(context.Background(), p, r); !errors.Is(err, source.ErrTransientDownload) || len(p.committed) != 0 || len(*starts) != 3 || d.m.Get("deferred") != 1 {
+			t.Fatalf("err=%v commits=%d attempts=%d", err, len(p.committed), len(*starts))
+		}
+		d.get = get
+		if err := d.handle(context.Background(), p, r); err != nil || len(p.output) != 1 || len(p.committed) != 1 || d.m.Get("min_interval_ms") < 2100 {
+			t.Fatal("redelivery failed")
+		}
+	}
+}
+
+func TestGoneFileDoesNotBlockPartition(t *testing.T) {
+	d, _ := fakeDownloader(t)
+	p := &sink{}
+	d.get = func(context.Context, source.Notice) ([]byte, error) { return nil, errors.New("CAP HTTP status 410") }
+	if err := d.handle(context.Background(), p, warningRecord(t)); err != nil || len(p.output) != 0 || len(p.committed) != 1 || d.m.Get("downloads") != 3 || d.m.Get("failed") != 1 {
+		t.Fatal("permanent failure not bounded")
+	}
+}

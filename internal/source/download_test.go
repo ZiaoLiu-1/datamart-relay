@@ -2,6 +2,7 @@ package source
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -49,5 +50,17 @@ func TestNoIdleConnectionRetry(t *testing.T) {
 	tr := downloadTransport()
 	if !tr.DisableKeepAlives || tr == downloadTransport() {
 		t.Fatal("each download needs a fresh transport with no reusable connections")
+	}
+}
+
+func TestTemporaryDownloadClassification(t *testing.T) {
+	for _, status := range []int{404, 410, 408, 429, 500, 503, 504} {
+		n := Notice{URL: exampleOrigin + examplePath}
+		_, err := n.download(context.Background(), localTransport(func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(""))}, nil
+		}))
+		if errors.Is(err, ErrTransientDownload) != (status != 404 && status != 410) {
+			t.Fatalf("status=%d err=%v", status, err)
+		}
 	}
 }

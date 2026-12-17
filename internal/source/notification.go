@@ -15,6 +15,10 @@ import (
 	"time"
 )
 
+// ErrTransientDownload signals an unavailable upstream or interrupted
+// transfer. A missing file or mismatched digest is handled separately.
+var ErrTransientDownload = errors.New("temporary CAP download failure")
+
 const UserAgent = "DatamartRelay/1.0 (+https://ziaoliu.io/pages/datamart-relay/)"
 
 var capPath = regexp.MustCompile(`^/[0-9]{8}/WXO-DD/alerts/cap/[0-9]{8}/[A-Z0-9]{4}/[0-9]{2}/[A-Za-z0-9_-]{1,192}\.cap$`)
@@ -134,15 +138,18 @@ func (n Notice) download(ctx context.Context, transport http.RoundTripper) ([]by
 	client := &http.Client{Transport: transport, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(ErrTransientDownload, err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusRequestTimeout {
+		return nil, fmt.Errorf("%w: HTTP %d", ErrTransientDownload, resp.StatusCode)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("CAP HTTP status %d", resp.StatusCode)
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, MaxBytes+1))
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(ErrTransientDownload, err)
 	}
 	if err := n.validateBody(b); err != nil {
 		return nil, err

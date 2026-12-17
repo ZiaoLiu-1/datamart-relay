@@ -59,7 +59,7 @@ func Bridge(ctx context.Context) error {
 	}
 	defer lock.Close()
 	m := live.NewMeter("bridge")
-	for _, k := range []string{"reconnects", "duplicates", "redelivered", "received", "forwarded", "rejected", "queue_expires_ms"} {
+	for _, k := range []string{"reconnects", "duplicates", "redelivered", "received", "forwarded", "rejected", "queue_expires_ms", "office_unknown", "drain_timeouts"} {
 		m.Add(k, 0)
 	}
 	defer m.Flush()
