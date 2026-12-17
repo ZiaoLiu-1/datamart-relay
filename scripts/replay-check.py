@@ -25,6 +25,7 @@ def nanos(stamp):
 def analyze(items, start):
     parts = {}
     stamps = []
+    lanes = {}
     lower = nanos(start)
     for event in items:
         key = event['topic'] + '-' + str(event['partition'])
@@ -36,8 +37,21 @@ def analyze(items, start):
         stamp = nanos(event['published_at'])
         assert stamp >= lower
         stamps.append(stamp)
+        lanes.setdefault(key, []).append(stamp)
+    # Restrict the comparison to the observed prefix. A later head
+    # cannot legitimately pass a smaller one still waiting in another lane.
+    within = sum(x > y for seq in lanes.values()
+                 for i, x in enumerate(seq) for y in seq[i+1:])
+    violations = 0
+    for event, stamp in zip(items, stamps):
+        key = event['topic'] + '-' + str(event['partition'])
+        if stamp != min(lane[0] for lane in lanes.values() if lane):
+            violations += 1
+        lanes[key].pop(0)
+    assert violations == 0
     return dict(
         partition_count=len(parts), per_partition=parts, offsets_strict=True,
+        within_partition_inversions=within, visible_head_violations=violations,
         inversions=sum(x > y for i, x in enumerate(stamps) for y in stamps[i+1:]),
         adjacent_inversions=sum(x > y for x, y in zip(stamps, stamps[1:])),
         publication_min=items[stamps.index(min(stamps))]['published_at'],
