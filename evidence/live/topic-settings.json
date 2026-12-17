@@ -1,0 +1,22 @@
+{
+  "alerts.active": {
+    "cleanup.policy": "compact",
+    "message.timestamp.type": "CreateTime",
+    "retention.ms": "604800000"
+  },
+  "alerts.cap": {
+    "cleanup.policy": "delete",
+    "message.timestamp.type": "CreateTime",
+    "retention.ms": "7776000000"
+  },
+  "dd.notify.alerts": {
+    "cleanup.policy": "delete",
+    "message.timestamp.type": "CreateTime",
+    "retention.ms": "2592000000"
+  },
+  "dd.notify.obs": {
+    "cleanup.policy": "delete",
+    "message.timestamp.type": "CreateTime",
+    "retention.ms": "604800000"
+  }
+}

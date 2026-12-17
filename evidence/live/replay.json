@@ -1,0 +1,24 @@
+{
+  "url": "https://ziaoliu.io/pages/datamart-relay/api/replay?from=2026-12-17T02%3A43%3A44.717634%2B00%3A00",
+  "seconds": 10.59790562512353,
+  "count": 200,
+  "limit": 200,
+  "per_partition": {
+    "dd.notify.obs-5": {
+      "first": 61,
+      "last": 248,
+      "n": 186
+    },
+    "dd.notify.obs-4": {
+      "first": 67,
+      "last": 81,
+      "n": 14
+    }
+  },
+  "first": "dd.notify.obs-5:61",
+  "last": "dd.notify.obs-4:81",
+  "observed_from": "2026-12-17T02:53:44.765931426Z",
+  "observed_to": "2026-12-17T02:53:56.657724059Z",
+  "downloads_before": 1,
+  "downloads_after": 1
+}

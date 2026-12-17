@@ -1,0 +1,13 @@
+?   	datamart-relay/cmd/boundary	[no test files]
+ok  	datamart-relay/cmd/bridge	1.372s
+?   	datamart-relay/cmd/failover	[no test files]
+?   	datamart-relay/cmd/relay	[no test files]
+?   	datamart-relay/cmd/replay	[no test files]
+ok  	datamart-relay/cmd/serve	1.217s
+?   	datamart-relay/cmd/sharelab	[no test files]
+ok  	datamart-relay/internal/intake	1.468s
+?   	datamart-relay/internal/live	[no test files]
+ok  	datamart-relay/internal/material	1.254s
+ok  	datamart-relay/internal/monitor	1.493s
+ok  	datamart-relay/internal/replay	1.412s
+ok  	datamart-relay/internal/source	(cached)

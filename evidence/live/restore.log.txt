@@ -1,0 +1,2 @@
+materializer-1  | 2026/12/17 02:51:58 starting materializer commit=99a9288fe05c
+materializer-1  | 2026/12/17 02:51:58 materializer restored from alerts.active rows=1 sha256=985718b2a1e0bdbfe36793dea658f3e501305a9fd5f4daa0ab3b2d46edc81987

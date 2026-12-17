@@ -1,0 +1,21 @@
+{
+  "disconnected": "2026-12-17T02:54:18.202893+00:00",
+  "reconnected": "2026-12-17T02:55:18.209866+00:00",
+  "seconds": 60.00435558380559,
+  "cursor": "dd.notify.obs-2:680",
+  "expected": 1129,
+  "received": 1129,
+  "first": "dd.notify.obs-5:661",
+  "last": "dd.notify.obs-1:1004",
+  "control_sha256": "ba8b86fd8e20041a6f97e6ed8af39729e9ad4af6cf3867755266ed21976cd5a6",
+  "resume_sha256": "ba8b86fd8e20041a6f97e6ed8af39729e9ad4af6cf3867755266ed21976cd5a6",
+  "duplicates": 0,
+  "gaps": 0,
+  "same_order": true,
+  "heartbeats": [
+    "2026-12-17T02:54:30.979467+00:00",
+    "2026-12-17T02:54:45.916329+00:00",
+    "2026-12-17T02:55:00.915744+00:00",
+    "2026-12-17T02:55:15.919057+00:00"
+  ]
+}

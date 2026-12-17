@@ -1,0 +1,30 @@
+[
+  {
+    "width": 1440,
+    "layout": {
+      "width": 1440,
+      "title": "Datamart Relay — Ziao Liu",
+      "stages": 7,
+      "health": "Bridge connected"
+    },
+    "errors": [],
+    "initial": "Last known sample · 0 shown · 0 via SSE since the initial snapshot",
+    "after": "20 shown · 13 via SSE since the initial snapshot",
+    "lab": "Play",
+    "unavailable": false
+  },
+  {
+    "width": 390,
+    "layout": {
+      "width": 390,
+      "title": "Datamart Relay — Ziao Liu",
+      "stages": 7,
+      "health": "Bridge connected"
+    },
+    "errors": [],
+    "initial": "Last known sample · 0 shown · 0 via SSE since the initial snapshot",
+    "after": "15 shown · 9 via SSE since the initial snapshot",
+    "lab": "Play",
+    "unavailable": false
+  }
+]

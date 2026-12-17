@@ -1,0 +1,30 @@
+[
+  {
+    "width": 1440,
+    "layout": {
+      "width": 1440,
+      "title": "Datamart Relay — Ziao Liu",
+      "stages": 7,
+      "health": "Live data temporarily unavailable"
+    },
+    "errors": [],
+    "initial": "Last known sample · 0 shown · 0 via SSE since the initial snapshot",
+    "after": "Last known sample · 0 shown · 0 via SSE since the initial snapshot",
+    "lab": "Pause",
+    "unavailable": true
+  },
+  {
+    "width": 390,
+    "layout": {
+      "width": 390,
+      "title": "Datamart Relay — Ziao Liu",
+      "stages": 7,
+      "health": "Live data temporarily unavailable"
+    },
+    "errors": [],
+    "initial": "Last known sample · 0 shown · 0 via SSE since the initial snapshot",
+    "after": "Last known sample · 0 shown · 0 via SSE since the initial snapshot",
+    "lab": "Pause",
+    "unavailable": true
+  }
+]

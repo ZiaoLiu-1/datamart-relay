@@ -1,0 +1,37 @@
+[
+  {
+    "metric": "KafkaNetworkRead",
+    "cluster_type": "basic",
+    "availability": "low",
+    "network_type": "internet",
+    "price": 0.055
+  },
+  {
+    "metric": "KafkaNetworkWrite",
+    "cluster_type": "basic",
+    "availability": "low",
+    "network_type": "internet",
+    "price": 0.055
+  },
+  {
+    "metric": "KafkaNumCKUs",
+    "cluster_type": "basic",
+    "availability": "low",
+    "network_type": "internet",
+    "price": 0.1485
+  },
+  {
+    "metric": "KafkaRestProduce",
+    "cluster_type": "basic",
+    "availability": "low",
+    "network_type": "internet",
+    "price": 0.011
+  },
+  {
+    "metric": "KafkaStorage",
+    "cluster_type": "basic",
+    "availability": "low",
+    "network_type": "internet",
+    "price": 0.00012055
+  }
+]
