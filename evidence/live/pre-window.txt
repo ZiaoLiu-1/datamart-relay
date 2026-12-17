@@ -1,0 +1,13 @@
+api-1  | 2026/12/17 02:50:49 starting api commit=20008107e128
+api-1  | 2026/12/17 02:52:33 starting api commit=99a9288fe05c
+fetcher-1  | 2026/12/17 02:50:50 starting fetcher commit=20008107e128
+fetcher-1  | 2026/12/17 02:51:33 CAP GET at=2026-12-17T02:51:33.638099552Z path=/20261217/WXO-DD/alerts/cap/20261217/CWUL/02/T_WWCN10_C_CWUL_202612170241_1616131976.cap
+fetcher-1  | 2026/12/17 02:54:18 CAP GET at=2026-12-17T02:54:18.743258434Z path=/20261217/WXO-DD/alerts/cap/20261217/CWUL/02/T_WSCN10_C_CWUL_202612170252_2768485077.cap
+bridge-1   | 2026/12/17 02:51:32 starting bridge commit=99a9288fe05c
+bridge-1   | 2026/12/17 02:51:32 bridge subscribed to CAP and SWOB, one AMQPS connection, accepted x-expires=86400000ms
+bridge-1   | 2026/12/17 02:54:17 starting bridge commit=99a9288fe05c
+bridge-1   | 2026/12/17 02:54:17 bridge subscribed to CAP and SWOB, one AMQPS connection, accepted x-expires=86400000ms
+materializer-1  | 2026/12/17 02:50:49 starting materializer commit=20008107e128
+materializer-1  | 2026/12/17 02:50:50 materializer restored from alerts.active rows=0 sha256=44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+materializer-1  | 2026/12/17 02:51:58 starting materializer commit=99a9288fe05c
+materializer-1  | 2026/12/17 02:51:58 materializer restored from alerts.active rows=1 sha256=985718b2a1e0bdbfe36793dea658f3e501305a9fd5f4daa0ab3b2d46edc81987

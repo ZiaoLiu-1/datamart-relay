@@ -1,0 +1,52 @@
+[
+  {
+    "width": 390,
+    "errors": [],
+    "stages": [
+      "MSC Datamart · AMQPS",
+      "Forward and acknowledge",
+      "Kafka topics",
+      "Verify the alert file",
+      "Rebuild active alerts",
+      "Read from Kafka",
+      "Follow the stream"
+    ],
+    "playback": "Replay complete. 200 records read. Record limit reached.",
+    "paused": "DISPLAY PAUSED",
+    "lab": "A second alert arrives.",
+    "keys": [
+      "expires",
+      "identifier",
+      "msgType",
+      "references",
+      "sender",
+      "sent",
+      "url"
+    ]
+  },
+  {
+    "width": 1440,
+    "errors": [],
+    "stages": [
+      "MSC Datamart · AMQPS",
+      "Forward and acknowledge",
+      "Kafka topics",
+      "Verify the alert file",
+      "Rebuild active alerts",
+      "Read from Kafka",
+      "Follow the stream"
+    ],
+    "playback": "Replay complete. 200 records read. Record limit reached.",
+    "paused": "DISPLAY PAUSED",
+    "lab": "A second alert arrives.",
+    "keys": [
+      "expires",
+      "identifier",
+      "msgType",
+      "references",
+      "sender",
+      "sent",
+      "url"
+    ]
+  }
+]

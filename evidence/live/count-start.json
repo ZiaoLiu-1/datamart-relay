@@ -1,0 +1,115 @@
+{
+  "as_of": "2026-12-17T02:58:17.597000091Z",
+  "from": "2026-12-17T02:52:17.197358Z",
+  "until": "2026-12-17T02:54:17.2694Z",
+  "records": 6715,
+  "topics": {
+    "alerts.active": {
+      "start": [
+        0,
+        0,
+        0
+      ],
+      "end": [
+        2,
+        3,
+        7
+      ],
+      "sum_end": 12,
+      "records": 8,
+      "payload_bytes": 782,
+      "guards": 6,
+      "tombstones": 0,
+      "active": 2,
+      "missing_headers": 0,
+      "invalid_keys": 0,
+      "timestamp_mismatches": 0,
+      "duplicate_identities": 0,
+      "duplicate_records": 0
+    },
+    "alerts.cap": {
+      "start": [
+        0,
+        0,
+        0
+      ],
+      "end": [
+        0,
+        0,
+        2
+      ],
+      "sum_end": 2,
+      "records": 2,
+      "payload_bytes": 105701,
+      "guards": 0,
+      "tombstones": 0,
+      "missing_headers": 0,
+      "invalid_keys": 0,
+      "timestamp_mismatches": 0,
+      "duplicate_identities": 0,
+      "duplicate_records": 0
+    },
+    "dd.notify.alerts": {
+      "start": [
+        0,
+        0,
+        0
+      ],
+      "end": [
+        0,
+        0,
+        2
+      ],
+      "sum_end": 2,
+      "records": 2,
+      "payload_bytes": 266,
+      "guards": 0,
+      "tombstones": 0,
+      "missing_headers": 0,
+      "invalid_keys": 0,
+      "timestamp_mismatches": 0,
+      "duplicate_identities": 0,
+      "duplicate_records": 0,
+      "window": {
+        "records": 1,
+        "duplicate_identities": 0,
+        "duplicate_records": 0,
+        "duplicates": []
+      }
+    },
+    "dd.notify.obs": {
+      "start": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "end": [
+        1185,
+        1257,
+        1065,
+        1099,
+        1071,
+        1026
+      ],
+      "sum_end": 6703,
+      "records": 6703,
+      "payload_bytes": 942780,
+      "guards": 0,
+      "tombstones": 0,
+      "missing_headers": 0,
+      "invalid_keys": 0,
+      "timestamp_mismatches": 0,
+      "duplicate_identities": 0,
+      "duplicate_records": 0,
+      "window": {
+        "records": 814,
+        "duplicate_identities": 0,
+        "duplicate_records": 0,
+        "duplicates": []
+      }
+    }
+  }
+}
