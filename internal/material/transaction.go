@@ -17,7 +17,15 @@ func (w *writer) transactionLoop(ctx context.Context, tx *kgo.GroupTransactSessi
 		if err != nil {
 			return err
 		}
-		if len(inputs) == 0 && len(outputs) == 0 {
+		if len(outputs) == 0 {
+			// A duplicate, retired target or test alert has no output to
+			// commit atomically. Advance just the input group's next offsets.
+			if len(inputs) > 0 {
+				if err = tx.Client().CommitRecords(ctx, inputs...); err != nil {
+					return fmt.Errorf("commit unchanged inputs: %w", err)
+				}
+				w.recordCommit(inputs, nil)
+			}
 			continue
 		}
 
@@ -26,13 +34,11 @@ func (w *writer) transactionLoop(ctx context.Context, tx *kgo.GroupTransactSessi
 		if err = tx.Begin(); err != nil {
 			return err
 		}
-		if len(outputs) > 0 {
-			if err = tx.ProduceSync(ctx, outputs...).FirstErr(); err != nil {
-				stop, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-				_, _ = tx.End(stop, kgo.TryAbort)
-				cancel()
-				return fmt.Errorf("produce active changes: %w", err)
-			}
+		if err = tx.ProduceSync(ctx, outputs...).FirstErr(); err != nil {
+			stop, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			_, _ = tx.End(stop, kgo.TryAbort)
+			cancel()
+			return fmt.Errorf("produce active changes: %w", err)
 		}
 		committed, err := tx.End(ctx, kgo.TryCommit)
 		if err != nil {
