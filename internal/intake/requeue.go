@@ -61,7 +61,21 @@ func (q requeueTopics) bounds(ctx context.Context, c *kgo.Client) (int64, int64,
 		return 0, 0, errors.New("quarantine must have one readable partition")
 	}
 	start, end := first.Offset, last.Offset
-	offsets, err := admin.FetchOffsetsForTopics(kadm.RequireStable(ctx), q.group, q.input)
+	// A fresh broker can serve records before its group coordinator is
+	// elected. Keep the same frozen end and never guess a missing position.
+	var offsets kadm.OffsetResponses
+	for attempt := 0; ; attempt++ {
+		offsets, err = admin.FetchOffsetsForTopics(kadm.RequireStable(ctx), q.group, q.input)
+		if err == nil {
+			err = offsets.Error()
+		}
+		if attempt == 20 || !(errors.Is(err, kerr.CoordinatorNotAvailable) || errors.Is(err, kerr.NotCoordinator) || errors.Is(err, kerr.CoordinatorLoadInProgress)) {
+			break
+		}
+		if err = wait(ctx, 500*time.Millisecond); err != nil {
+			return 0, 0, err
+		}
+	}
 	if err != nil && !errors.Is(err, kerr.GroupIDNotFound) {
 		return 0, 0, err
 	}
