@@ -16,18 +16,20 @@ import (
 )
 
 type event struct {
-	ID          string     `json:"id"`
-	Kind        string     `json:"kind"`
-	Key         string     `json:"key"`
-	Topic       string     `json:"topic"`
-	Partition   int32      `json:"partition"`
-	Offset      int64      `json:"offset"`
-	Published   time.Time  `json:"published_at"`
-	Received    time.Time  `json:"received_at"`
-	Ack         *time.Time `json:"acked_at"`
-	Read        time.Time  `json:"api_at"`
-	Duplicate   bool       `json:"duplicate"`
-	Redelivered bool       `json:"redelivered"`
+	RequeuedFrom string     `json:"requeued_from,omitempty"`
+	SourceQueue  string     `json:"source_queue,omitempty"`
+	ID           string     `json:"id"`
+	Kind         string     `json:"kind"`
+	Key          string     `json:"key"`
+	Topic        string     `json:"topic"`
+	Partition    int32      `json:"partition"`
+	Offset       int64      `json:"offset"`
+	Published    time.Time  `json:"published_at"`
+	Received     time.Time  `json:"received_at"`
+	Ack          *time.Time `json:"acked_at"`
+	Read         time.Time  `json:"api_at"`
+	Duplicate    bool       `json:"duplicate"`
+	Redelivered  bool       `json:"redelivered"`
 }
 
 func decode(r *kgo.Record, at time.Time) event {
@@ -37,6 +39,10 @@ func decode(r *kgo.Record, at time.Time) event {
 	}
 	for _, h := range r.Headers {
 		switch h.Key {
+		case "requeued_from":
+			e.RequeuedFrom = string(h.Value)
+		case "source_queue":
+			e.SourceQueue = string(h.Value)
 		case "received_at":
 			e.Received, _ = time.Parse(time.RFC3339Nano, string(h.Value))
 		case "pubTime":

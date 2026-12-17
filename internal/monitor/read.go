@@ -64,7 +64,7 @@ func (a *receipts) join(batch []event, j *journal) {
 		}
 		missing := false
 		for k, e := range batch {
-			if e.Ack != nil {
+			if e.Ack != nil || e.RequeuedFrom != "" {
 				continue
 			}
 			if t, ok := a.byID[e.ID]; ok {
@@ -83,7 +83,7 @@ func (a *receipts) join(batch []event, j *journal) {
 	}
 }
 
-var partitions = map[string]int32{live.Alerts: 3, live.Obs: 6, live.CAP: 3, live.Active: 3}
+var partitions = map[string]int32{live.Alerts: 3, live.Obs: 6, live.CAP: 3, live.Active: 3, live.Quarantine: 1}
 
 func (s *server) read(ctx context.Context) error {
 	j := s.j
@@ -144,7 +144,9 @@ func (s *server) read(ctx context.Context) error {
 		for _, e := range batch {
 			s.meter.Add(e.Kind, 1)
 			s.meter.Set("last_"+e.Kind, at)
-			if e.Ack == nil {
+			if e.RequeuedFrom != "" {
+				s.meter.Add("requeued", 1)
+			} else if e.Ack == nil {
 				s.meter.Add("missing_acks", 1)
 			}
 		}

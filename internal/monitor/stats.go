@@ -20,6 +20,10 @@ type sample struct {
 
 func measure(e event, gap int64) sample {
 	s := sample{at: e.Read.UnixMilli(), gap: gap, duplicate: e.Duplicate, alert: e.Kind == "alerts"}
+	if e.RequeuedFrom != "" {
+		s.ms = [3]float64{math.NaN(), math.NaN(), math.NaN()}
+		return s
+	}
 	s.ms = [3]float64{float64(e.Received.Sub(e.Published)) / 1e6, math.NaN(), math.NaN()}
 	if e.Ack != nil {
 		s.ms[1] = float64(e.Ack.Sub(e.Received)) / 1e6

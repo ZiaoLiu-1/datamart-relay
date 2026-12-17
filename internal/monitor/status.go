@@ -23,7 +23,7 @@ func version(commit string) object {
 }
 func (s *server) offsets(ctx context.Context) (map[string]object, error) {
 	a := kadm.NewClient(s.client)
-	end, err := a.ListEndOffsets(ctx, live.Alerts, live.Obs, live.CAP, live.Active)
+	end, err := a.ListEndOffsets(ctx, live.Alerts, live.Obs, live.CAP, live.Active, live.Quarantine)
 	if err != nil {
 		return nil, err
 	}
@@ -44,6 +44,10 @@ func (s *server) offsets(ctx context.Context) (map[string]object, error) {
 		lag := []int64{}
 		for p := int32(0); p < n; p++ {
 			ends[p] = end[topic][p].Offset
+			if topic == live.Quarantine {
+				group = "manual requeue"
+				continue
+			}
 			if topic == live.Active {
 				continue
 			} // compacted stream contains skipped transaction markers
@@ -134,7 +138,30 @@ func (s *server) status() object {
 		m[role] = o
 	}
 	m["api"]["clients"] = len(s.slots)
+	bridgeStatus(m["bridge"], m["api"])
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return object{"now": now, "started": s.started, "version": s.version, "clock": object{"synchronized": synced(), "checked_at": now, "method": "Linux adjtimex"}, "bridge": m["bridge"], "fetcher": m["fetcher"], "materializer": m["materializer"], "api": m["api"], "rates": s.rates, "topics": s.topics, "offsets_at": s.updated, "recent": s.j.recent(), "queue_expiry_basis": "Broker-accepted x-expires (ms), server policy not observable", "kafka_ok": now.Sub(s.updated) < 30*time.Second}
+}
+
+func bridgeStatus(b, api object) {
+	queues := map[string]object{}
+	for _, role := range []string{"alerts", "obs"} {
+		q := object{}
+		for _, key := range []string{"queue_name", "queue_expires_ms", "received", "forwarded", "last_at", "prefetch", "in_flight_limit", "in_flight", "connected", "quarantined", "oversized", "duplicates", "redelivered", "declared_at", "backlog_at_declare"} {
+			q[key] = b[role+"_"+key]
+		}
+		if b["connections"] == 0 || b["online"] != true {
+			q["connected"] = false
+		}
+		queues[role] = q
+	}
+	b["queues"] = queues
+	counts := object{"started_at": b["deployment_started_at"]}
+	for _, field := range []string{"reconnects", "redelivered", "duplicates", "quarantined", "oversized"} {
+		counts[field] = num(b, field) - num(b, "base_"+field)
+	}
+	counts["requeued"] = num(api, "requeued") - num(api, "base_requeued")
+	b["deployment"] = counts
+	api["requeued"] = num(api, "requeued")
 }

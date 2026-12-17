@@ -50,8 +50,22 @@ func (w *writer) transactionLoop(ctx context.Context, tx *kgo.GroupTransactSessi
 		if !committed {
 			return errors.New("materializer transaction aborted; reload state")
 		}
-		w.meter.Set("commit_ms", committedBatches.Add(time.Since(begin)))
+		// A mixed batch has one commit duration. Exclude the whole sample.
+		if !containsRequeue(inputs) {
+			w.meter.Set("commit_ms", committedBatches.Add(time.Since(begin)))
+		}
 		w.recordCommit(inputs, outputs)
 	}
 	return ctx.Err()
+}
+
+func containsRequeue(inputs []*kgo.Record) bool {
+	for _, r := range inputs {
+		for _, h := range r.Headers {
+			if h.Key == "requeued_from" {
+				return true
+			}
+		}
+	}
+	return false
 }
