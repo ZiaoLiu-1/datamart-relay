@@ -65,17 +65,6 @@ func planReplay(first, end kadm.ListedOffsets) (replayPlan, error) {
 	return plan, nil
 }
 
-func (p replayPlan) assignment() map[string]map[int32]kgo.Offset {
-	offsets := make(map[string]map[int32]kgo.Offset)
-	for k, span := range p {
-		if offsets[k.topic] == nil {
-			offsets[k.topic] = make(map[int32]kgo.Offset)
-		}
-		offsets[k.topic][k.number] = kgo.NoResetOffset().At(span.next)
-	}
-	return offsets
-}
-
 // Kafka orders offsets per partition. Source timestamps may move backwards
 // after redelivery, so check the actual publication time after seeking.
 func (p replayPlan) take(r *kgo.Record, from, until, readAt time.Time) (event, bool) {
@@ -137,27 +126,20 @@ func (s *server) replay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// No group, offset commits, API journal writes, fetcher or HTTP download.
-	// Only the two notification topics are assigned to this private reader.
-	var poll replayPoll
+	// Read only the planned notification partitions. No group, commits,
+	// journal writes or CAP downloads. An empty plan needs no fetches.
+	var fetch replayFetch
 	if len(plan) > 0 {
-		reader, err := live.New(kgo.ConsumePartitions(plan.assignment()), kgo.FetchIsolationLevel(kgo.ReadCommitted()),
-			kgo.KeepControlRecords(), kgo.FetchMaxBytes(256<<10), kgo.FetchMaxPartitionBytes(64<<10), kgo.MaxConcurrentFetches(1))
+		topics, err := a.ListTopics(ctx, live.Alerts, live.Obs)
 		if err != nil {
 			http.Error(w, "Kafka replay unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		defer reader.Close()
-		poll = func(ctx context.Context) ([]*kgo.Record, error) {
-			f := reader.PollRecords(ctx, 32)
-			return f.Records(), f.Err()
-		}
+		fetch = kafkaReplayFetch(s.client, topics)
 	}
 	deadline, _ := ctx.Deadline()
-	s.j.streamReplay(ctx, replayWriter{w, deadline}, plan, from, until, poll, replaySpacing)
+	s.j.streamReplay(ctx, replayWriter{w, deadline}, plan, from, until, fetch, replaySpacing)
 }
-
-type replayPoll func(context.Context) ([]*kgo.Record, error)
 
 // Receipts live outside Kafka because a write can't contain its own ack.
 // A replay never mutates the journal, latency distribution or live cursor.
@@ -175,46 +157,39 @@ func (j *journal) replayReceipt(e event) *time.Time {
 	return original.Ack
 }
 
-func (j *journal) streamReplay(ctx context.Context, w http.ResponseWriter, plan replayPlan, from, until time.Time, poll replayPoll, spacing time.Duration) {
+func (j *journal) streamReplay(ctx context.Context, w http.ResponseWriter, plan replayPlan, from, until time.Time, fetch replayFetch, spacing time.Duration) {
 	startSSE(w)
 	if send(w, ": replay\n\n") != nil {
 		return
 	}
 	count := 0
 	var allowed time.Time
-	for len(plan) > 0 && count < replayLimit {
+	err := plan.merge(ctx, from, until, fetch, func(e event) error {
+		e.Ack = j.replayReceipt(e)
+		if wait := time.Until(allowed); wait > 0 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(wait):
+			}
+		}
 		if ctx.Err() != nil {
-			return
+			return ctx.Err()
 		}
-		records, err := poll(ctx)
-		if err != nil {
-			_ = send(w, "event: error\ndata: {}\n\n")
-			return
+		if err := send(w, frame(e)); err != nil {
+			return err
 		}
-		readAt := time.Now().UTC()
-		for _, r := range records {
-			if count == replayLimit || len(plan) == 0 {
-				break
-			}
-			e, ok := plan.take(r, from, until, readAt)
-			if !ok {
-				continue
-			}
-			e.Ack = j.replayReceipt(e)
-			if wait := time.Until(allowed); wait > 0 {
-				select {
-				case <-ctx.Done():
-					return
-				case <-time.After(wait):
-				}
-			}
-			if ctx.Err() != nil || send(w, frame(e)) != nil {
-				return
-			}
-			count++
-			// A slow poll cannot accumulate a burst of unused rate tokens.
-			allowed = time.Now().Add(spacing)
-		}
+		count++
+		// A slow fetch cannot accumulate a burst of unused rate tokens.
+		allowed = time.Now().Add(spacing)
+		return nil
+	})
+	if ctx.Err() != nil {
+		return
+	}
+	if err != nil {
+		_ = send(w, "event: error\ndata: {}\n\n")
+		return
 	}
 	_ = send(w, fmt.Sprintf("event: end\ndata: {\"count\":%d,\"limit\":%d}\n\n", count, replayLimit))
 }

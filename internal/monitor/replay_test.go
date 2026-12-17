@@ -44,8 +44,7 @@ func TestReplayFixedOffsetsAndLateRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	selected := p.assignment()
-	if len(selected) != 2 || len(selected[live.Obs]) != 1 || selected[live.Alerts][0].EpochOffset().Offset != 1 {
+	if len(p) != 2 || p[replayPartition{live.Obs, 0}] != (replaySpan{7, 9}) || p[replayPartition{live.Alerts, 0}] != (replaySpan{1, 4}) {
 		t.Fatal("incorrect replay assignment")
 	}
 	now := time.Now().UTC()
@@ -77,18 +76,21 @@ func TestReplayStreamBoundedAndMetadataOnly(t *testing.T) {
 	w := httptest.NewRecorder()
 	p := replayPlan{{live.Obs, 0}: {0, 300}}
 	calls := 0
-	poll := func(context.Context) ([]*kgo.Record, error) {
+	fetch := func(_ context.Context, _ replayPartition, span replaySpan) (replayPage, error) {
+		if span.next != int64(calls*replayBuffer) || strings.Count(w.Body.String(), "\nid: ") != calls*replayBuffer {
+			t.Fatal("read ahead of a paused partition or lost part of an oversized batch")
+		}
 		calls++
 		var batch []*kgo.Record
 		for i := range 300 {
 			batch = append(batch, &kgo.Record{Topic: live.Obs, Timestamp: now, Offset: int64(i), Value: []byte("private raw bytes")})
 		}
-		return batch, nil
+		return replayPage{batch, 300}, nil
 	}
-	new(journal).streamReplay(t.Context(), replayWriter{w, now.Add(replayTimeout)}, p, now.Add(-time.Hour), now, poll, 0)
+	new(journal).streamReplay(t.Context(), replayWriter{w, now.Add(replayTimeout)}, p, now.Add(-time.Hour), now, fetch, 0)
 	body := w.Body.String()
-	if strings.Contains(body, "private") || calls != 1 || strings.Count(body, "\nid: ") != 200 || !strings.HasSuffix(body, "event: end\ndata: {\"count\":200,\"limit\":200}\n\n") {
-		t.Fatalf("invalid bounded replay, polls=%d, frames=%d", calls, strings.Count(body, "\nid: "))
+	if strings.Contains(body, "private") || calls != (replayLimit+replayBuffer-1)/replayBuffer || strings.Count(body, "\nid: ") != 200 || !strings.HasSuffix(body, "event: end\ndata: {\"count\":200,\"limit\":200}\n\n") {
+		t.Fatalf("invalid bounded replay, fetches=%d, frames=%d", calls, strings.Count(body, "\nid: "))
 	}
 	for i := range 200 {
 		expected := fmt.Sprintf("id: %s-0:%d\n", live.Obs, i)
@@ -108,18 +110,20 @@ func TestReplayCompletionAndPacing(t *testing.T) {
 		t.Fatal("no completion for an empty range")
 	}
 	w = httptest.NewRecorder()
-	fail := func(context.Context) ([]*kgo.Record, error) { return nil, errors.New("sensitive upstream error") }
+	fail := func(context.Context, replayPartition, replaySpan) (replayPage, error) {
+		return replayPage{}, errors.New("sensitive upstream error")
+	}
 	new(journal).streamReplay(t.Context(), w, replayPlan{{live.Alerts, 0}: {1, 3}}, now, now, fail, 0)
 	if !strings.Contains(w.Body.String(), "event: error") || strings.Contains(w.Body.String(), "sensitive") {
 		t.Fatal("incorrect upstream error handling")
 	}
 
 	w = httptest.NewRecorder()
-	poll := func(context.Context) ([]*kgo.Record, error) {
-		return []*kgo.Record{{Topic: live.Alerts, Timestamp: now}, {Topic: live.Alerts, Offset: 1, Timestamp: now}}, nil
+	fetch := func(context.Context, replayPartition, replaySpan) (replayPage, error) {
+		return replayPage{[]*kgo.Record{{Topic: live.Alerts, Timestamp: now}, {Topic: live.Alerts, Offset: 1, Timestamp: now}}, 2}, nil
 	}
 	start := time.Now()
-	new(journal).streamReplay(t.Context(), w, replayPlan{{live.Alerts, 0}: {0, 2}}, now, now, poll, replaySpacing)
+	new(journal).streamReplay(t.Context(), w, replayPlan{{live.Alerts, 0}: {0, 2}}, now, now, fetch, replaySpacing)
 	if time.Since(start) < 50*time.Millisecond || !strings.Contains(w.Body.String(), `"count":2`) {
 		t.Fatal("unpaced messages")
 	}

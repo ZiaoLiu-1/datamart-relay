@@ -1,32 +1,77 @@
-"""Read a bounded public replay and compare the CAP request counter."""
-from datetime import datetime,timedelta,timezone
+"""Measure a ten-minute lookback on the public, read-only replay endpoint."""
+from datetime import datetime, timedelta
+import json
+import re
 import subprocess
-import json,time,urllib.parse
-base='https://ziaoliu.io/pages/datamart-relay/api/'
+import time
+import urllib.parse
+
+BASE = 'https://ziaoliu.io/pages/datamart-relay/api/'
+
+
 def status():
-    return json.loads(subprocess.check_output(['curl','-fsS',base+'status']))
-before=status()
-start=datetime.now(timezone.utc)-timedelta(minutes=10)
-url=base+'replay?'+urllib.parse.urlencode({'from':start.isoformat()})
-t=time.monotonic()
-p=subprocess.run(['curl','-NsSf','--max-time','24',url],capture_output=True,text=True,check=True)
-elapsed=time.monotonic()-t
-time.sleep(1.2) # Allow a full meter flush between the final record and the second sample.
-after=status()
-assert 'event: end' in p.stdout
-items=[json.loads(line[6:]) for line in p.stdout.splitlines() if line.startswith('data: ')]
-tail=items.pop()
-assert 0<len(items)==tail['count']<=tail['limit']==200
-assert elapsed>=(len(items)-1)*.05
-parts={}
-for e in items:
-    k=e['topic']+'-'+str(e['partition'])
-    rng=parts.setdefault(k,dict(first=e['offset'],last=-1,n=0))
-    assert e['offset']>rng['last']
-    assert datetime.fromisoformat(e['published_at'].replace('Z','+00:00'))>=start
-    rng['last']=e['offset']
-    rng['n']+=1
-print(json.dumps(dict(url=url,seconds=elapsed,**tail,per_partition=parts,first=items[0]['id'],last=items[-1]['id'],
-                      observed_from=before['now'],observed_to=after['now'],
-                      downloads_before=before['fetcher']['downloads'],downloads_after=after['fetcher']['downloads']),indent=2))
-assert before['fetcher']['downloads']==after['fetcher']['downloads']
+    return json.loads(subprocess.check_output(['curl', '-fsS', '--max-time', '10', BASE+'status']))
+
+
+def nanos(stamp):
+    # Python datetime truncates sub-microsecond digits. Preserve all nine
+    # digits of pubTime when comparing records, with equality excluded.
+    match = re.fullmatch(r'(.{19})(?:\.(\d{1,9}))?(Z|[+-]\d\d:\d\d)', stamp)
+    second, fraction, zone = match.groups()
+    whole = datetime.fromisoformat(second + zone.replace('Z', '+00:00'))
+    return int(whole.timestamp()) * 10**9 + int((fraction or '').ljust(9, '0'))
+
+
+def analyze(items, start):
+    parts = {}
+    stamps = []
+    lower = nanos(start)
+    for event in items:
+        key = event['topic'] + '-' + str(event['partition'])
+        offset = event['offset']
+        span = parts.setdefault(key, dict(first=offset, last=-1, n=0))
+        assert offset > span['last'], (key, span['last'], offset)
+        span['last'] = offset
+        span['n'] += 1
+        stamp = nanos(event['published_at'])
+        assert stamp >= lower
+        stamps.append(stamp)
+    return dict(
+        partition_count=len(parts), per_partition=parts, offsets_strict=True,
+        inversions=sum(x > y for i, x in enumerate(stamps) for y in stamps[i+1:]),
+        adjacent_inversions=sum(x > y for x, y in zip(stamps, stamps[1:])),
+        publication_min=items[stamps.index(min(stamps))]['published_at'],
+        publication_max=items[stamps.index(max(stamps))]['published_at'],
+        publication_span_seconds=(max(stamps)-min(stamps)) / 10**9,
+        first=items[0]['id'], last=items[-1]['id'])
+
+
+def main():
+    before = status()
+    now = datetime.fromisoformat(before['now'].replace('Z', '+00:00'))
+    start = (now - timedelta(minutes=10)).isoformat()
+    url = BASE+'replay?'+urllib.parse.urlencode({'from': start})
+    t = time.monotonic()
+    response = subprocess.run(['curl', '-NsSf', '--max-time', '24', url],
+                              capture_output=True, text=True, check=True)
+    elapsed = time.monotonic()-t
+    time.sleep(1.2)  # Allow the fetcher to flush its meter.
+    after = status()
+    assert 'event: end' in response.stdout and 'event: error' not in response.stdout
+    items = [json.loads(line[6:]) for line in response.stdout.splitlines() if line.startswith('data: ')]
+    tail = items.pop()
+    assert 0 < len(items) == tail['count'] <= tail['limit'] == 200
+    assert elapsed >= (len(items)-1)*.05
+    print(json.dumps(dict(
+        url=url, version=before['version'], seconds=elapsed, **tail,
+        reached_limit=len(items) == 200, intervals_per_second=(len(items)-1)/elapsed,
+        **analyze(items, start),
+        observed_from=before['now'], observed_to=after['now'],
+        downloads_before=before['fetcher']['downloads'], downloads_after=after['fetcher']['downloads']
+    ), indent=2))
+    assert before['version'] == after['version']
+    assert before['fetcher']['downloads'] == after['fetcher']['downloads']
+
+
+if __name__ == '__main__':
+    main()
