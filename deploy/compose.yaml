@@ -38,3 +38,14 @@ services:
     <<: *relay
     command: [materializer]
     environment: {ROLE: materializer, RELAY_DATA: /data}
+  api:
+    <<: *relay
+    command: [api]
+    environment: {ROLE: api, RELAY_DATA: /data}
+    ports: ["127.0.0.1:18797:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "/relay health && wget -qO /dev/null http://127.0.0.1:8080/api/status"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+      start_period: 30s

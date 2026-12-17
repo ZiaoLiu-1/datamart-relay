@@ -14,6 +14,7 @@ import (
 	"datamart-relay/internal/intake"
 	"datamart-relay/internal/live"
 	"datamart-relay/internal/material"
+	"datamart-relay/internal/monitor"
 )
 
 var commit = "local"
@@ -61,6 +62,8 @@ func main() {
 	log.Printf("starting %s commit=%s", role, commit)
 	var err error
 	switch role {
+	case "api":
+		err = monitor.Run(ctx, commit)
 	case "bridge":
 		err = intake.Bridge(ctx)
 	case "fetcher":
