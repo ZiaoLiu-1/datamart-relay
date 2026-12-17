@@ -232,3 +232,16 @@ footer .credits a {display:inline;text-decoration:underline}
 @media(max-width:21rem) {
   nav a[href="#feed"] {display:none}
 }
+
+.outage {display:grid; grid-template-columns:1fr 1.06fr; gap:6vw; margin-top:clamp(2.8rem,4vw,5rem);align-items:start}
+.outage .eyebrow {color:var(--rust)}
+.outage h3 {font-size:clamp(2rem,3vw,3.65rem);margin:.43em 0 .75em}
+.outage-stat {font:650 clamp(1.85rem,2.45vw,3rem)/1.12 "DM Sans",sans-serif;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.outage-stat small {display:block;font:500 .96rem/1.4 "DM Sans",sans-serif;letter-spacing:0;margin-top:.24rem}
+.outage div+div {font-size:.95em}
+.outage div+div p+p {margin-top:.8em}
+.outage a {text-underline-offset:.18em}
+@media(max-width:52rem) {
+  .outage {grid-template-columns:1fr;gap:1.3rem}
+  .outage h3 {margin-bottom:.5em}
+}
