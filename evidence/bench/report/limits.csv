@@ -1,0 +1,5 @@
+service,vm_cpus,vm_memory_bytes,cpu_nanos,cpu_period_us,cpu_quota_us,cpu_shares,cpuset,memory_limit_bytes,memory_reservation_bytes,memory_swap_limit_bytes,effective_memory_limit_bytes,blkio_weight,writable_layer_size_limit,blkio_readbps,blkio_writebps,blkio_readiops,blkio_writeiops
+k1,8,4119306240,0,0,0,0,,0,0,0,4119306240,0,0,0,0,0,0
+k2,8,4119306240,0,0,0,0,,0,0,0,4119306240,0,0,0,0,0,0
+k3,8,4119306240,0,0,0,0,,0,0,0,4119306240,0,0,0,0,0,0
+queue,8,4119306240,0,0,0,0,,0,0,0,4119306240,0,0,0,0,0,0

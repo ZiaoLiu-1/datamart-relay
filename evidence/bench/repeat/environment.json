@@ -1,0 +1,34 @@
+{
+  "os": "Darwin",
+  "arch": "arm64",
+  "cpus": 8,
+  "model": "Mac14,2",
+  "cpu": "Apple M2",
+  "memory_bytes": 8589934592,
+  "disk": "APPLE SSD AP0256Z",
+  "disk_bytes": 251000193024,
+  "vm_cpus": 8,
+  "vm_memory_bytes": 4119306240,
+  "machine_id": "8386d3bc378a",
+  "commit": "0ba9b82dfaa48a088799fa0fdbd3486a2632156e",
+  "go": "go1.26.0",
+  "franz_go": "v1.22.4",
+  "gomaxprocs": 4,
+  "images": [
+    "apache/kafka:4.4.0",
+    "rabbitmq:4.4.2-alpine@sha256:43337eefeadfb4e41a3ca19fc469f0bc93db4c318438767eea89c427c1bea657"
+  ],
+  "docker": "24.0.7",
+  "partitions": 6,
+  "replication_factor": 3,
+  "min_isr": 2,
+  "acks": "all",
+  "compression": "franz-go defaults (Snappy, none)",
+  "warmup": 4096,
+  "stations": 1000,
+  "per_station": 200,
+  "pcg_seed": [
+    20261217,
+    7
+  ]
+}

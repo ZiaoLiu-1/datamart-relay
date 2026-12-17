@@ -1,5 +1,13 @@
 # Datamart Relay release record
 
+## Local bridge measurements · 2026-12-17 UTC
+
+I ran [three complete local matrices](README.md#local-bridge-benchmark) with measurement commit `0ba9b82`. The Go observation bridge kept its existing acknowledgment path. Docker ran three KRaft brokers and RabbitMQ on one Mac. A separate reader checked 10.8 million Kafka records in 54 trials, with zero mismatches, missing or duplicate records. The 27 controls kept the AMQP path. All 81 trials drained 200,000 messages each. No synthetic data went to a live service.
+
+The full 20% repeatability criterion remains **unmet**. The [first comparison](evidence/bench/repeat/comparison.csv) missed one control. The [second comparison](evidence/bench/recheck/comparison.csv) missed two Kafka settings and one control. Both kept the deployed observation settings within the target. Offline analysis at `a23d8ea` reproduced the saved figures. Both vet runs and all 78 regular tests with the race detector and local brokers passed without skips, including the old timestamp regression and the killed requeue child. The benchmark adapters passed a separate race-enabled smoke test.
+
+No deployment, cloud resource, application or résumé change was made for this local run. The benchmark awaits personal reproduction before application use.
+
 ## Split intake · 2026-12-17 UTC
 
 The [monitor](https://ziaoliu.io/pages/datamart-relay/) reports backend build `282c312cd2cb`. Its four containers share one existing Basic cluster, with five topics and 16 partitions. A single AMQPS connection carries separate alert and observation consumers. A manual Kafka requeue command handles quarantined input. [Operations](docs/live.md) describes the bounded replay and counter semantics.

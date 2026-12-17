@@ -4,7 +4,7 @@ A learning project on Confluent Cloud and Apache Kafka — by Ziao Liu
 
 I wanted to replay a weather notification after I had already acknowledged it. I built a Go relay that stores Canadian weather file notices in Kafka. The live monitor lets me follow a notice from the source to my browser, replay a recent window and check how the relay recovers after a disconnect.
 
-**[Open the live monitor](https://ziaoliu.io/pages/datamart-relay/)** · [Read the current status](https://ziaoliu.io/pages/datamart-relay/api/status) · [Watch the recorded lab](https://ziaoliu.io/pages/datamart-relay/#lab)
+**[Open the live monitor](https://ziaoliu.io/pages/datamart-relay/)** · [Read the current status](https://ziaoliu.io/pages/datamart-relay/api/status) · [Watch the recorded lab](https://ziaoliu.io/pages/datamart-relay/#lab) · [Local benchmark](#local-bridge-benchmark)
 
 ## Architecture
 
@@ -72,6 +72,54 @@ Data Source: Environment and Climate Change Canada. The [MSC end-use licence](ht
 2. [Recover a notice](internal/intake/requeue.go) commits output and input offsets in one Kafka transaction. A failed retry waits at the tail for the next manual run.
 3. [Commit a batch](internal/material/transaction.go) writes active changes and advances CAP input offsets together. HTTP and AMQP operations remain outside the transaction.
 4. [Resume the stream](internal/monitor/stream.go) returns to a specific position in the API journal. [Historical replay](internal/monitor/replay_merge.go) instead reads the Kafka log using a bounded heap merge.
+
+## Local bridge benchmark
+
+How quickly can the bridge drain a full RabbitMQ queue while it waits for Kafka to confirm each write? I measured the observation path on one laptop. These results describe the local lab only. They do not estimate cloud or production capacity.
+
+Use Go 1.26, Python 3.10+ and local Docker Compose v2. Run this from the repository root on the same machine with an unused output directory.
+
+```sh
+scripts/bench.sh .local/bench-check --compare evidence/bench/report
+```
+
+To set a baseline on another machine, run `scripts/bench.sh .local/baseline`, then compare against that directory. The script starts the Compose lab. When finished, run `docker compose --profile boundary stop` if you started the lab for this test.
+
+### Results
+
+I ran commit `0ba9b82dfaa48a088799fa0fdbd3486a2632156e` on a MacBook Air (Mac14,2) with an 8-core Apple M2, 8 GiB RAM and a 251 GB Apple AP0256Z SSD. Go 1.26.0 and franz-go v1.22.4 ran on the host with `GOMAXPROCS=4`. Three Kafka 4.4.0 KRaft brokers and RabbitMQ 4.4.2 shared 8 vCPUs and 3.84 GiB of memory in Docker Engine 24.0.7. No separate CPU, memory or block I/O quotas were set on the four containers.
+
+Each setting ran three times with 200,000 messages per run. Values are medians of the three runs. Brackets show the minimum and maximum throughput.
+
+| Mode | In flight | Linger (ms) | Messages/s [range] | MB/s | Kafka p50 / p95 / p99 (ms) | Bridge p50 / p95 / p99 (ms) | Drain (s) |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| kafka | 16 | 0 | 1,964 [1,772–2,145] | 0.285 | 4.464 / 16.578 / 36.722 | 4.549 / 16.734 / 37.029 | 101.911 |
+| kafka | 16 | 10 | 1,090 [1,064–1,091] | 0.158 | 12.175 / 15.366 / 23.490 | 12.901 / 16.408 / 24.675 | 183.600 |
+| kafka | 128 | 0 | 6,665 [6,659–7,242] | 0.966 | 9.425 / 35.399 / 59.983 | 9.705 / 35.813 / 60.462 | 30.078 |
+| kafka | 128 | 10 | 7,668 [7,636–8,035] | 1.112 | 9.576 / 14.688 / 30.931 | 11.697 / 16.968 / 33.091 | 26.144 |
+| kafka | 512 | 0 | 10,029 [9,437–10,350] | 1.454 | 16.494 / 59.924 / 100.507 | 17.903 / 63.305 / 101.752 | 20.032 |
+| kafka | 512 | 10 | 15,039 [13,364–17,066] | 2.181 | 9.708 / 20.640 / 51.681 | 13.875 / 26.816 / 57.713 | 13.395 |
+| noop | 16 | — | 10,476 [10,255–12,272] | 1.519 | — | 0.059 / 0.197 / 0.296 | 19.100 |
+| noop | 128 | — | 16,350 [15,400–16,658] | 2.371 | — | 0.056 / 0.228 / 0.361 | 12.251 |
+| noop | 512 | — | 19,244 [14,665–19,330] | 2.790 | — | 0.055 / 0.206 / 0.310 | 10.407 |
+
+**Correctness passed. The full 20% repeatability check failed.** All 54 Kafka trials matched 200,000 bodies and keys each, with zero missing, duplicate or unexpected records. Each of the 27 controls acknowledged all 200,000 deliveries. The [first repeat](evidence/bench/repeat/comparison.csv) passed all six Kafka settings. Its 16-message control was 20.40% faster than baseline. On a [second complete repeat](evidence/bench/recheck/comparison.csv), Kafka 128/0 and 512/10 were 26.84% and 26.25% slower. The 512-message control was 26.27% slower. Both comparisons returned exit code 1. No trials were excluded.
+
+The deployed observation settings of **128 in flight and 10 ms linger** produced median rates of **7,668**, **8,055** and **7,543 messages/s** in the three matrices. Across those nine individual trials the median rate was **7,728 messages/s**, the median of the nine bridge p99s was **29.6 ms**, and the median drain took **25.95 s**. These are separate medians. The control also slowed at the largest window, so the data cannot attribute the change to Kafka alone. No live configuration changed.
+
+The three matrices used the same measurement commit. The [offline summary checks](scripts/bench_summary.py) at `a23d8ea` revalidated the saved CSVs and calculated container totals. To check a saved run without launching services, use `python3 scripts/bench_summary.py evidence/bench/repeat --compare evidence/bench/report`. It regenerates the derived tables and reports the recorded threshold failure.
+
+[Baseline trials](evidence/bench/report/runs.csv) · [Minimum, median and maximum for each metric](evidence/bench/report/summary.csv) · [First repeat](evidence/bench/repeat/summary.md) · [Second repeat](evidence/bench/recheck/summary.md) · [Environment](evidence/bench/report/environment.json) · [Limits](evidence/bench/report/limits.csv)
+
+### Measurement details
+
+- **Input.** Each trial warms up the producer on a separate topic with 4,096 deliveries. With consumption stopped, the publisher then fills a durable queue with 200,000 persistent synthetic SWOB notifications. It checks publisher confirmations, the ready count and zero consumers. Each 145-byte body has a unique path. Each of 1,000 stations has 200 messages, shuffled with Go PCG seeds `20261217` and `7`. Each run records a SHA-256 hash of the ordered bodies.
+- **Forwarding.** The [test adapters](internal/intake/bench_forward_test.go) call [the bridge loop](internal/intake/forward.go) with its parser, duplicate window, receipt file and individual AMQP acknowledgments. Each window sets AMQP prefetch, the in-flight limit and the producer buffer together. Each fresh Kafka topic has six partitions, replication factor three and minimum ISR two. All replicas must be in sync before the trial. The client uses `acks=all`, idempotence and its default Snappy compression with uncompressed fallback.
+- **Rates.** Divide 199,999 intervals by seconds between the first and last successful Kafka callbacks. MB/s counts the original body bytes in decimal MB. The no-op control replaces the Kafka write with an immediate completion and times the first to last AMQP ACK return. Compare `amqp_msg_s` across both paths for identical timing boundaries. The control includes parsing, receipt writes and AMQP, so it cannot isolate RabbitMQ's capacity.
+- **Latency.** Kafka timing spans `Produce` through callback entry. Bridge timing starts when the adapter receives a delivery from the AMQP client, includes its handoff to the loop and ends when `Ack(false)` returns locally. This excludes queue wait. Each trial uses nearest-rank percentiles.
+- **Drain.** Timing starts just before the AMQP connection, includes channel and QoS setup and ends at the last ACK return. The producer is warm but the measurement topic is fresh. A separate `fenced_s` includes cancelling the consumer and checking zero ready messages on the same channel. Prefill, Docker startup and Kafka verification are outside both times.
+- **Checks.** A [separate read-committed client](internal/intake/bench_verify_test.go) checks each body and station key up to six frozen partition ends, including extra records. The control has no Kafka output. The comparison checks input hashes, public hardware and software settings and container limits. VM-reported memory may vary by up to 1%. No device serial number is recorded.
+- **Resources.** [Docker samples](evidence/bench/report/resources.csv) bracket each drain and repeat roughly every second. [Per-trial totals](evidence/bench/report/resources_by_run.csv) use start and end counter differences for CPU and block I/O. One core is 100%. Sampled memory includes cache, while working set excludes inactive file pages. The counters exclude the host Go process.
 
 ## Lab · recorded on a local cluster
 
