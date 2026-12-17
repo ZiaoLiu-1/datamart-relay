@@ -104,7 +104,9 @@ func forward(ctx context.Context, deliveries <-chan amqp.Delivery, producer asyn
 				m.Add("office_unknown", 1)
 			}
 			pending++
-			producer.Produce(pubCtx, r, func(record *kgo.Record, err error) {
+			write, cancel := context.WithTimeout(pubCtx, 45*time.Second)
+			producer.Produce(write, r, func(record *kgo.Record, err error) {
+				cancel()
 				done <- result{d, record, time.Now().UTC(), err}
 			})
 		case c := <-done:

@@ -65,7 +65,9 @@ func Bridge(ctx context.Context) error {
 	defer m.Flush()
 	m.Set("connections", 0)
 	m.Set("connected", false)
-	p, err := live.New(kgo.MaxBufferedRecords(inFlight), kgo.ProducerLinger(10*time.Millisecond), kgo.RecordDeliveryTimeout(45*time.Second))
+	// franz-go v1.22.4 measures RecordDeliveryTimeout from Record.Timestamp.
+	// Backlog has old pubTime by design. Bound each write's context instead.
+	p, err := live.New(kgo.MaxBufferedRecords(inFlight), kgo.ProducerLinger(10*time.Millisecond))
 	if err != nil {
 		return err
 	}
