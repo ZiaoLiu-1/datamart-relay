@@ -147,6 +147,23 @@ func TestKafkaRequeue(t *testing.T) {
 		}
 		return g[q.input][0].At
 	}
+	// The group coordinator has a separate marker from the data logs.
+	// The first OffsetFetch can still omit a newly committed partition.
+	// Bound that propagation wait and reject any overshoot immediately.
+	awaitGroup := func(want int64) {
+		t.Helper()
+		deadline := time.Now().Add(15 * time.Second)
+		for {
+			got := group()
+			if got == want {
+				return
+			}
+			if got > want || time.Now().After(deadline) {
+				t.Fatalf("group position %d, want %d", got, want)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
 	ends := func(stable bool) [3]int64 {
 		t.Helper()
 		get := admin.ListEndOffsets
@@ -235,9 +252,10 @@ func TestKafkaRequeue(t *testing.T) {
 	if s := run(true); s.Processed != 2 || group() != -1 || ends(false) != written || ends(true) != initial {
 		t.Fatal("dry-run fenced the previous producer")
 	}
-	if s := run(false); s.Processed != 2 || s.Transactions != 1 || s.Obs != 1 || s.Alerts != 1 || group() != 2 {
+	if s := run(false); s.Processed != 2 || s.Transactions != 1 || s.Obs != 1 || s.Alerts != 1 {
 		t.Fatal("recovery did not commit exactly the original inputs")
 	}
+	awaitGroup(2)
 	before := stableAt([3]int64{2, 4, 4})
 	if s := run(false); s.Processed != 0 || group() != 2 || ends(false) != before {
 		t.Fatal("same-group rerun produced new writes")
@@ -273,10 +291,11 @@ func TestKafkaRequeue(t *testing.T) {
 		t.Fatal(err)
 	}
 	stableAt([3]int64{4, 4, 4})
-	if s := run(false); s.Processed != 0 || s.Controls != 1 || group() != 4 {
+	if s := run(false); s.Processed != 0 || s.Controls != 1 {
 		t.Fatal("marker-only tail mishandled")
 	}
 
+	awaitGroup(4)
 	broken := captured(q.input, "malformed", swobRoute)
 	if err = c.ProduceSync(ctx, broken).FirstErr(); err != nil {
 		t.Fatal(err)
@@ -287,9 +306,10 @@ func TestKafkaRequeue(t *testing.T) {
 			t.Fatal("dry-run advanced retry position")
 		}
 		s := run(false)
-		if s.Processed != 1 || s.Retried != 1 || s.Transactions != 1 || s.End != frozen[0] || group() != s.End {
+		if s.Processed != 1 || s.Retried != 1 || s.Transactions != 1 || s.End != frozen[0] {
 			t.Fatal("a run consumed its own output")
 		}
+		awaitGroup(s.End)
 		after := stableAt([3]int64{s.End + 2, before[1], before[2]})
 		if after[0] != s.End+2 || after[1] != before[1] || after[2] != before[2] {
 			t.Fatal("unexpected retry destinations")
@@ -324,9 +344,10 @@ func TestKafkaRequeue(t *testing.T) {
 			}
 		}
 	})
-	if err != nil || s.End != frozen || group() != frozen || s.Retried != 1 || s.Obs != 34 || s.Alerts != 0 || s.Transactions != 2 {
+	if err != nil || s.End != frozen || s.Retried != 1 || s.Obs != 34 || s.Alerts != 0 || s.Transactions != 2 {
 		t.Fatalf("mixed batch crossed the frozen end: %+v, %v", s, err)
 	}
+	awaitGroup(frozen)
 	stableAt([3]int64{frozen + 3, before[1] + 34 + 2, before[2]})
 	seen := map[string]bool{}
 	for _, r := range readRequeueLog(t, ctx, q.obs, ends(false)[1]) {
