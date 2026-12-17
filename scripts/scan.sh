@@ -4,7 +4,28 @@ set -euo pipefail
 : "${RELAY_HOST:?configure the authorized SSH alias}"
 scanner=${GITLEAKS:-.local/gitleaks}
 "$scanner" version
-"$scanner" git --redact --no-banner --log-opts=--all .
+# Inspect raw history without changing commits or excluding a rule. Only the
+# reproducible ID-vector digest in the named historical blob is a known hit.
+"$scanner" git --redact --no-banner --log-opts=--all --report-path=.local/raw-findings.json --exit-code=0 .
+python3 - <<'CHECK'
+import hashlib,json,subprocess as sp
+from pathlib import Path
+found=json.loads(Path('.local/raw-findings.json').read_text())
+for finding in found:
+    c='a232ccb84d66d6e60259a639b2d5bdc4236678b4'
+    path='evidence/live/positions.json'
+    assert (finding['RuleID'],finding['File'],finding['StartLine'],finding['EndLine'],finding['Commit'])==('generic-api-key',path,9,9,c), 'unreviewed finding'
+    def blob(name):
+        return sp.check_output(['git','show',c+':evidence/live/'+name+'.json'])
+    a,b=(json.loads(blob('status-'+k))['topics'] for k in ('start','end'))
+    ids=sorted(f'{t}-{p}:{i}' for t in ('dd.notify.alerts','dd.notify.obs')
+               for p,hi in enumerate(b[t]['end']) for i in range(a[t]['end'][p],hi))
+    assert len(ids)==14892
+    h=hashlib.sha256(('\n'.join(ids)+'\n').encode()).hexdigest()
+    assert blob('positions').splitlines()[8].decode()=='  "api_sha256": "'+h+'",'
+    print('Reviewed history hit at a232ccb positions.json:9. SHA-256 reproduced solely from',len(ids),'public offset IDs. False positive.')
+print('History findings:',len(found),'unexplained: 0')
+CHECK
 # Scan all nonignored working files including uncommitted files.
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT

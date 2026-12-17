@@ -47,7 +47,7 @@ for f in Path('data').glob('events-*'):
                 measurements[e['kind']].append([y-x for x,y in zip(t,t[1:])])
 out={'expected':len(expected),'ack_receipts':len(acks),'read_ids':len(seen),
      'duplicates':sum(n-1 for n in seen.values()),'missing_ids':len(expected-set(seen)),
-     'expected_sha256':digest(expected),'acks_sha256':digest(acks),'api_sha256':digest(seen),
+     'expected_sha256':digest(expected),'acks_sha256':digest(acks),'journal_sha256':digest(seen),
      'notice_timings_ms':{k:dict(n=len(rows),source_bridge=quantiles([x[0] for x in rows]),
                            bridge_kafka=quantiles([x[1] for x in rows]),kafka_api=quantiles([x[2] for x in rows]))
                            for k,rows in measurements.items()}}

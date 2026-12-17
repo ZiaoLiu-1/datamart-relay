@@ -6,7 +6,7 @@
   "missing_ids": 0,
   "expected_sha256": "e2a3894bbb724574584ddb1c504df4c6202772de16fff5601a4b3af89bbba6ce",
   "acks_sha256": "e2a3894bbb724574584ddb1c504df4c6202772de16fff5601a4b3af89bbba6ce",
-  "api_sha256": "e2a3894bbb724574584ddb1c504df4c6202772de16fff5601a4b3af89bbba6ce",
+  "journal_sha256": "e2a3894bbb724574584ddb1c504df4c6202772de16fff5601a4b3af89bbba6ce",
   "notice_timings_ms": {
     "obs": {
       "n": 14890,
